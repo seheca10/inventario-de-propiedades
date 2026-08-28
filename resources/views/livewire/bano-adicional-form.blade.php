@@ -114,12 +114,23 @@
                 <div class="col-md-5">
                     <div class="bano-asignacion">
                         <label><i class="fas fa-link mr-1"></i>¿Pertenece a una habitación?</label>
-                        <select wire:model="banos.{{ $index }}.habitacion_id" style="color: #6c757d;">
+                        <!--- <select wire:model="banos.{{ $index }}.habitacion_id" style="color: #6c757d;">
                             <option value="">— Baño social / independiente —</option>
                             @foreach ($habitaciones as $hab)
                                 <option value="{{ $hab['id'] }}">Habitación #{{ $loop->iteration }}</option>
                             @endforeach
+                        </select>-->
+                        
+                        <select wire:model="banos.{{ $index }}.habitacion_id">
+                            <option value="">— Baño social / independiente —</option>
+                        
+                            @foreach ($habitaciones as $hab)
+                                <option value="{{ $hab['id'] }}">
+                                    Habitación #{{ $loop->iteration }}
+                                </option>
+                            @endforeach
                         </select>
+
                     </div>
                 </div>
                 <div class="col-md-4">

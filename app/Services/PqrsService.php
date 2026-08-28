@@ -171,7 +171,7 @@ class PqrsService
         return true;
     }
 
-    public function scheduleVisit(PqrsTicket $ticket, array $validatedData)
+    /* public function scheduleVisit(PqrsTicket $ticket, array $validatedData)
     {
         $options = [
             'option_1' => $validatedData['option_1'],
@@ -181,7 +181,7 @@ class PqrsService
 
         $schedule = TicketSchedule::where('ticket_id', $ticket->id);
 
-        $newStatus = $schedule->type === 'work' ? 'work_scheduled' : 'visit';
+        $newStatus = $schedule->type === 'work' ? 'work_scheduled' : 'visit_scheduled';
 
         //Actualizar estado del ticket
         $ticket->update([
@@ -204,6 +204,50 @@ class PqrsService
             'description' => 'El operador envio propuesta de una visita técnica.',
             'old_values' => [],
             'new_values' => ['option_1' => $validatedData['option_1'], 'option_2' => $validatedData['option_2'], 'option_3' => $validatedData['option_3']],
+            'metadata' => [],
+            'source' => 'admin',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+
+        return true;
+    } */
+
+    public function scheduleVisit(PqrsTicket $ticket, array $validatedData)
+    {
+        $options = [
+            $validatedData['option_1'],
+            $validatedData['option_2'],
+            $validatedData['option_3'],
+        ];
+
+        $newStatus = $validatedData['type'] === 'work'
+            ? 'work_scheduled'
+            : 'visit_scheduled';
+
+        $ticket->update([
+            'status' => $newStatus
+        ]);
+
+        foreach ($options as $option) {
+            TicketSchedule::create([
+                'ticket_id' => $ticket->id,
+                'type' => $validatedData['type'],
+                'scheduled_at' => $option,
+            ]);
+        }
+
+        PqrstLog::create([
+            'ticket_id' => $ticket->id,
+            'user_id' => auth()->id(),
+            'event_type' => 'visit_scheduled',
+            'description' => 'El operador envio propuesta de una visita técnica.',
+            'old_values' => [],
+            'new_values' => [
+                'option_1' => $validatedData['option_1'],
+                'option_2' => $validatedData['option_2'],
+                'option_3' => $validatedData['option_3']
+            ],
             'metadata' => [],
             'source' => 'admin',
             'ip_address' => request()->ip(),

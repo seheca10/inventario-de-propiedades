@@ -1,12 +1,12 @@
 @if ($inventario->propiedad->habitaciones->count() > 0)
-<table class="table table-bordered table-striped">
+<table class="table table-bordered tabla-ambiente">
     <thead>
-        <tr><th colspan="12" class="text-center">OTRAS HABITACIONES</th></tr>
+        <tr><th colspan="12" class="text-center titulo-seccion">OTRAS HABITACIONES</th></tr>
     </thead>
- 
+
     @foreach ($inventario->propiedad->habitaciones as $i => $habitacion)
     <thead>
-        <tr><th colspan="12" class="text-center">HABITACIÓN N° {{ $i + 1 }}</th></tr>
+        <tr><th colspan="12" class="text-center subtitulo">HABITACIÓN N° {{ $i + 1 }}</th></tr>
     </thead>
     <tbody>
         @php
@@ -29,10 +29,10 @@
         @endphp
         @foreach ($filasHab as $fila)
         <tr>
-            <td colspan="5">{{ $fila[0] }}</td>
-            <td colspan="1"><b><u>{{ $habitacion->{$fila[1]} ?? '—' }}</u></b></td>
-            <td colspan="5">{{ $fila[2] }}</td>
-            <td colspan="1"><b><u>{{ $habitacion->{$fila[3]} ?? '—' }}</u></b></td>
+            <td colspan="5" class="campo">{{ $fila[0] }}</td>
+            <td colspan="1"><span class="valor">{{ $habitacion->{$fila[1]} ?? '—' }}</span></td>
+            <td colspan="5" class="campo">{{ $fila[2] }}</td>
+            <td colspan="1"><span class="valor">{{ $habitacion->{$fila[3]} ?? '—' }}</span></td>
         </tr>
         @endforeach
     </tbody>

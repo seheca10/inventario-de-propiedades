@@ -92,6 +92,6 @@ class Inventario extends Model
     }
 
     public function condominio() {
-        return $this->belongsTo(Condominio::class);
+        return $this->belongsTo(Condominio::class, 'condominio_id', 'id');
     }
 }

@@ -41,7 +41,7 @@ class CreateForm extends Component
     {
         $validatedData = $this->validate([
             'tenant_name' => 'required|string|max:255',
-            'contract_number' => 'nullable|string|max:255',
+            'contract_number' => 'required|string|max:255',
             'tenant_email' => 'required|email|max:255',
             'tenant_phone' => 'required|string|max:20',
             'description' => 'nullable|string',

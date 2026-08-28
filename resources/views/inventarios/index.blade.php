@@ -108,36 +108,53 @@
 
                         {{-- Acciones --}}
                         <td class="align-middle">
-                            @switch($estado)
-                                @case('pendiente_propiedad')
-                                    <a href="{{ route('informacionPropiedad', $inventario) }}"
-                                       class="badge badge-success">
-                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
-                                    </a>
-                                    @break
-                                @case('pendiente_habitaciones')
-                                    <a href="{{ route('informacionHabitaciones', $inventario) }}"
-                                       class="badge badge-success">
-                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
-                                    </a>
-                                    @break
-                                @case('pendiente_firma')
-                                    <a href="{{ route('sign-document', $inventario) }}"
-                                       class="badge badge-warning text-dark">
-                                        <i class="fas fa-pen-fancy mr-1"></i> Firmar
-                                    </a>
-                                    @break
-                                @default
-                                    <a href="{{ route('view-document', $inventario) }}"
-                                       class="badge badge-primary" target="_blank">
-                                        <i class="fas fa-eye mr-1"></i> Ver
-                                    </a>
-                                    <a href="{{ route('download-document', $inventario) }}"
-                                       class="badge badge-success" target="_blank">
-                                        <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-                                    </a>
-                            @endswitch
-                        </td>
+    @switch($estado)
+
+        @case('pendiente_propiedad')
+            <a href="{{ route('informacionPropiedad', $inventario) }}"
+               class="badge badge-success">
+                <i class="fas fa-arrow-right mr-1"></i> Continuar
+            </a>
+            @break
+
+        @case('pendiente_habitaciones')
+            <a href="{{ route('informacionHabitaciones', $inventario) }}"
+               class="badge badge-success">
+                <i class="fas fa-arrow-right mr-1"></i> Continuar
+            </a>
+            @break
+
+        @case('pendiente_firma')
+            <a href="{{ route('view-document', $inventario) }}"
+               class="badge badge-primary"
+               target="_blank">
+                <i class="fas fa-eye mr-1"></i> Ver
+            </a>
+
+            <a href="{{ route('download-document', $inventario) }}"
+               class="badge badge-success"
+               target="_blank">
+                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
+            </a>
+            @break
+
+        @default
+            <a href="{{ route('view-document', $inventario) }}"
+               class="badge badge-primary"
+               target="_blank">
+                <i class="fas fa-eye mr-1"></i> Ver
+            </a>
+
+            <a href="{{ route('download-document', $inventario) }}"
+               class="badge badge-success"
+               target="_blank">
+                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
+            </a>
+            @break
+
+    @endswitch
+</td>
+
                     </tr>
                     @endforeach
                 </tbody>

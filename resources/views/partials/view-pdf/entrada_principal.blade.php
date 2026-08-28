@@ -1,61 +1,63 @@
-<table class="table table-bordered table-striped">
-    <thead>
-        <tr><th colspan="12" class="text-center">ENTRADA PRINCIPAL</th></tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td colspan="5">Puerta Principal</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->puerta_principal }}</u></b></td>
-            <td colspan="5">Cerradura Puerta</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->cerradura_puerta }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Otras puertas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->otras_puertas }}</u></b></td>
-            <td colspan="5">Ventana</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->ventana }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Pisos</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->pisos }}</u></b></td>
-            <td colspan="5">Paredes</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->paredes }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Techos</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->techos }}</u></b></td>
-            <td colspan="5">Tomas eléctricas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->tomas_electricas }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Interruptores</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->interruptores }}</u></b></td>
-            <td colspan="5">Lámparas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->lamparas }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Persianas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->persianas }}</u></b></td>
-            <td colspan="5">Material persianas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->tipo_material_persianas }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Escaleras</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->escaleras }}</u></b></td>
-            <td colspan="5">Timbre</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->timbre }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Citofonos</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->citofonos }}</u></b></td>
-            <td colspan="5">Rosetas</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->rosetas }}</u></b></td>
-        </tr>
-        <tr>
-            <td colspan="5">Tablero eléctrico</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->caja_de_fusibles }}</u></b></td>
-            <td colspan="5">Otros</td>
-            <td colspan="1"><b><u>{{ $inventario->propiedad->otros }}</u></b></td>
-        </tr>
-    </tbody>
+<table class="table table-bordered tabla-ambiente">
+  <thead>
+    <tr>
+      <th colspan="12" class="text-center titulo-seccion">ENTRADA PRINCIPAL</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td colspan="5" class="campo">Puerta Principal</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->puerta_principal }}</span></td>
+      <td colspan="5" class="campo">Cerradura Puerta</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->cerradura_puerta }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Otras puertas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->otras_puertas }}</span></td>
+      <td colspan="5" class="campo">Ventana</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->ventana }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Pisos</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->pisos }}</span></td>
+      <td colspan="5" class="campo">Paredes</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->paredes }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Techos</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->techos }}</span></td>
+      <td colspan="5" class="campo">Tomas eléctricas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->tomas_electricas }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Interruptores</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->interruptores }}</span></td>
+      <td colspan="5" class="campo">Lámparas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->lamparas }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Persianas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->persianas }}</span></td>
+      <td colspan="5" class="campo">Material persianas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->tipo_material_persianas }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Escaleras</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->escaleras }}</span></td>
+      <td colspan="5" class="campo">Timbre</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->timbre }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Citofonos</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->citofonos }}</span></td>
+      <td colspan="5" class="campo">Rosetas</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->rosetas }}</span></td>
+    </tr>
+    <tr>
+      <td colspan="5" class="campo">Tablero eléctrico</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->caja_de_fusibles }}</span></td>
+      <td colspan="5" class="campo">Otros</td>
+      <td colspan="1"><span class="valor">{{ $inventario->propiedad->otros }}</span></td>
+    </tr>
+  </tbody>
 </table>

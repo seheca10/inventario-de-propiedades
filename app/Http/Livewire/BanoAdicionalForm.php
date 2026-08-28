@@ -78,7 +78,7 @@ class BanoAdicionalForm extends Component
     }
 
     // ─── Reglas dinámicas ────────────────────────────────────────────────────
-    protected function rules(): array
+    /*protected function rules(): array
     {
         $rules = [];
         foreach ($this->banos as $i => $_) {
@@ -90,7 +90,32 @@ class BanoAdicionalForm extends Component
             $rules["banos.$i.otros"] = 'nullable|string|max:500';
         }
         return $rules;
+    }*/
+    
+    protected function rules(): array
+    {
+        $rules = [];
+    
+        foreach ($this->banos as $i => $_) {
+    
+            $rules["banos.$i.nombre"] =
+                'nullable|string|max:100';
+    
+            $rules["banos.$i.habitacion_id"] =
+                'nullable|integer|exists:habitacions,id';
+    
+            foreach (array_keys($this->getCamposSelect()) as $campo) {
+                $rules["banos.$i.$campo"] =
+                    'required|in:Bueno,Regular,Malo,N/A';
+            }
+    
+            $rules["banos.$i.otros"] =
+                'nullable|string|max:500';
+        }
+    
+        return $rules;
     }
+
 
     // ─── Ciclo de vida ────────────────────────────────────────────────────────
     public function mount($propiedadId): void
@@ -159,7 +184,7 @@ class BanoAdicionalForm extends Component
     }
 
     // ─── Guardar ─────────────────────────────────────────────────────────────
-    public function save(): void
+    /*public function save(): void
     {
         $this->validate();
 
@@ -173,7 +198,39 @@ class BanoAdicionalForm extends Component
 
         session()->flash('success', 'Baños guardados correctamente.');
         redirect()->route('inventarios.index', [$this->propiedadId]);
+    }*/
+    
+    public function save(): void
+    {
+        $this->validate();
+    
+        foreach ($this->banos as $i => $bano) {
+    
+            // Si no pertenece a una habitación,
+            // guardar NULL y no una cadena vacía.
+            $bano['habitacion_id'] = empty($bano['habitacion_id'])
+                ? null
+                : (int) $bano['habitacion_id'];
+    
+            BanoAdicional::create(array_merge(
+                ['propiedad_id' => $this->propiedadId],
+                $bano,
+                [
+                    'evidencias' => json_encode(
+                        $this->evidencias[$i] ?? []
+                    )
+                ]
+            ));
+        }
+    
+        session()->flash('success', 'Baños guardados correctamente.');
+    
+        redirect()->route(
+            'inventarios.index',
+            [$this->propiedadId]
+        );
     }
+
 
     public function render()
     {

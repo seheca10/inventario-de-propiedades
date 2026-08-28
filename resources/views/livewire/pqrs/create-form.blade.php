@@ -39,7 +39,7 @@
 
                     <div>
                         <label for="contract_number" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                            Número de Contrato <small class="text-muted">(opcional)</small>
+                            Número de cedula <small class="text-muted text-red-600">(obligatorio)</small>
                         </label>
                         <div class="relative rounded-xl shadow-sm">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -49,7 +49,7 @@
                             </div>
                             <input type="text" wire:model="contract_number" id="contract_number" required 
                                 class="block w-full pl-11 pr-4 py-3.5 border border-gray-200 rounded-xl bg-gray-50/50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 focus:bg-white transition-all text-sm" 
-                                placeholder="Ej. CO-4820">
+                                placeholder="Ej. 2964565">
                         </div>
                     </div>
                 </div>

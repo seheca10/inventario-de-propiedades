@@ -1,9 +1,9 @@
 @if ($inventario->propiedad->banosAdicionales->count() > 0)
-<table class="table table-bordered table-striped">
+<table class="table table-bordered tabla-ambiente">
     <thead>
-        <tr><th colspan="12" class="text-center">BAÑOS ADICIONALES</th></tr>
+        <tr><th colspan="12" class="text-center titulo-seccion">BAÑOS ADICIONALES</th></tr>
     </thead>
- 
+
     @php
         $camposBano = [
             'puerta'                  => 'Puerta',
@@ -35,11 +35,11 @@
             'otros'                   => 'Otros',
         ];
     @endphp
- 
+
     @foreach ($inventario->propiedad->banosAdicionales as $bano)
     <thead>
         <tr>
-            <th colspan="12" class="text-center">
+            <th colspan="12" class="text-center subtitulo">
                 @if ($bano->nombre)
                     {{ strtoupper($bano->nombre) }}
                 @elseif ($bano->habitacion_id)
@@ -54,8 +54,8 @@
         @foreach (array_chunk($camposBano, 2, true) as $fila)
         <tr>
             @foreach ($fila as $campo => $label)
-                <td colspan="3">{{ $label }}</td>
-                <td colspan="3"><b><u>{{ $bano->$campo ?? '—' }}</u></b></td>
+                <td colspan="3" class="campo">{{ $label }}</td>
+                <td colspan="3"><span class="valor">{{ $bano->$campo ?? '—' }}</span></td>
             @endforeach
             {{-- Si la fila tiene solo 1 campo (último impar), rellenar --}}
             @if (count($fila) === 1)

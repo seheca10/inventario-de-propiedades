@@ -540,13 +540,6 @@ class PqrsController extends Controller
 
     public function publicStatus(Request $request, PqrsTicket $ticket)
     {
-        // 1. Validar el token de seguridad para evitar accesos aleatorios
-        // Si el token en la URL no coincide con el de la base de datos, abortamos.
-        /* if (!$request->has('token') || $request->token !== $ticket->token) {
-            abort(403, 'El enlace de seguimiento ha expirado o es inválido.');
-        } */
-
-        // 2. Cargar relaciones necesarias para la vista
         // Cargamos contratista, agendas y el rating por si ya está cerrado
         $ticket->load([
             'currentAssignment.contractor',  // contratista actual
@@ -557,9 +550,6 @@ class PqrsController extends Controller
             'quotes',                        // para mostrar cotización aprobada si existe
         ]);
     
-        return view('admin.pqrs.tenant.show-pqrs-status', compact('ticket'));
-
-        // 3. Retornar la vista (Asegúrate de que el nombre del archivo coincida)
         return view('admin.pqrs.tenant.show-pqrs-status', compact('ticket'));
     }
 }

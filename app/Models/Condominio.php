@@ -17,4 +17,9 @@ class Condominio extends Model
     protected $fillable = [
         'nombre'
     ];
+    
+    public function inventario()
+    {
+        return $this->belongsTo(Inventario::class);
+    }
 }
