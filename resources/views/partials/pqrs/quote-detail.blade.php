@@ -42,6 +42,13 @@
         </h3>
     </div>
 
+    <div class="col-md-4 text-center border-right">
+        <span class="text-muted small uppercase font-weight-bold d-block">Costos administrativos</span>
+        <h3 class="text-bold mt-1 mb-0 text-white-50">
+            $ {{ number_format($quote->administrative_cost, 0, ',', '.') }}
+        </h3>
+    </div>
+
     <div class="col-md-4 text-center">
         <span class="{{ $totalColor }} small uppercase font-weight-bold d-block">{{ $totalLabel }}</span>
         <h2 class="text-bold mt-1 mb-0 {{ $totalColor }} font-xl">

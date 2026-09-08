@@ -67,6 +67,7 @@ class PqrsService
             'contractor_id' => $contractorId,
             'labor_cost'    => $data['labor_cost'],
             'material_cost' => $data['material_cost'],
+            'administrative_cost' => $data['administrative_cost'],
             'total_amount'  => $data['total_amount'],
             'description'   => $data['description'],
             'pdf_path'      => isset($data['pdf_path']) ? $data['pdf_path']->store('quotes') : null,

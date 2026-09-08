@@ -341,6 +341,19 @@ return [
                 ],
             ],
         ],
+
+        [
+            'text' => 'PQRS',
+            'icon' => 'fas fa-file-alt',
+            'can' => 'inventories.list',
+            'submenu' => [
+                [
+                    'text' => 'Todas',
+                    'url' => 'pqrs',
+                ]
+            ],
+        ],
+
         [
             'text' => 'Condominios',
             'url' => 'condominios',

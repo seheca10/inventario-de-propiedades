@@ -100,6 +100,7 @@ class ContractorController extends Controller
         $data = $request->validate([
             'labor_cost'    => 'required|numeric|min:0',
             'material_cost' => 'required|numeric|min:0',
+            'administrative_cost' => 'required|numeric|min:0',
             'total_amount'  => 'required|numeric|min:0',
             'description'   => 'required|string',
             'pdf_path'      => 'nullable|file|mimes:pdf,jpg,png|max:2048',

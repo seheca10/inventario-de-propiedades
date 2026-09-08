@@ -282,12 +282,12 @@
                 <tr>
                     <td class="label">Bloque</td>
                     <td class="value">
-                        {{ $inventario->bloque }}
+                        {{ $inventario->torre }}
                     </td>
 
                     <td class="label">Apartamento</td>
                     <td class="value">
-                        {{ $inventario->apartamento }}
+                        {{ $inventario->numero_apartamento }}
                     </td>
 
                     <td class="label">Garaje</td>
@@ -338,7 +338,11 @@
 
                     <td class="label">Arrendador</td>
                     <td class="value" colspan="3">
-                        {{ $inventario->arrendador }}
+                        @if ($inventario->arrendador)
+                            {{ $inventario->arrendador }}
+                        @else
+                            Cartagena Norte Inmobiliaria
+                        @endif
                     </td>
                 </tr>
 

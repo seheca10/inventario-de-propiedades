@@ -375,7 +375,7 @@ class PqrsController extends Controller
     
         $request->validate([
             'report'           => 'required|string',
-            'firma_arrendador' => 'required|string',
+            'firma_arrendador' => 'nullable|string',
             'media'            => 'nullable|array',
             'media.*'          => 'file|mimes:jpg,jpeg,png,mp4,mov,avi|max:20480',
         ]);

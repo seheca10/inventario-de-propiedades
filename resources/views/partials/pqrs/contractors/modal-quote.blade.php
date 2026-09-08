@@ -73,6 +73,33 @@
                             </div>
                         </div>
 
+                        {{-- Costos administrativos --}}
+                        <div class="col-md-6 mb-3">
+                            <label>Costos administrativos ($)</label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text">
+                                        <i class="fas fa-tools"></i>
+                                    </span>
+                                </div>
+                                
+                                @php
+                                    $adminFee = App\Models\SystemSetting::get('quote_administrative_fee', 20000);
+                                @endphp
+
+                                <input type="number"
+                                    name="administrative_cost"
+                                    id="administrative-{{ $ticket->id }}"
+                                    class="form-control cost-input-{{ $ticket->id }}"
+                                    placeholder="0.00"
+                                    value="{{ $adminFee }}"
+                                    step="0.01"
+                                    required
+                                    readonly
+                                >
+                            </div>
+                        </div>
+
                         {{-- Total calculado --}}
                         <div class="col-md-12 mb-3">
                             <div class="alert alert-info d-flex justify-content-between align-items-center">
@@ -127,13 +154,15 @@
 document.addEventListener('DOMContentLoaded', function () {
     const laborInput    = document.getElementById('labor-{{ $ticket->id }}');
     const materialInput = document.getElementById('material-{{ $ticket->id }}');
+    const administrativeInput = document.getElementById('administrative-{{ $ticket->id }}');
     const totalDisplay  = document.getElementById('total-{{ $ticket->id }}');
     const totalInput    = document.getElementById('total-input-{{ $ticket->id }}');
 
     function calculateTotal() {
         const labor    = parseFloat(laborInput.value)    || 0;
         const material = parseFloat(materialInput.value) || 0;
-        const total    = labor + material;
+        const administrative = parseFloat(administrativeInput.value) || 0;
+        const total    = labor + material + administrative;
 
         totalDisplay.innerText = total.toLocaleString('es-CO', { minimumFractionDigits: 2 });
         totalInput.value       = total.toFixed(2);

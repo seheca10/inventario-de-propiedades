@@ -58,9 +58,15 @@
                         <span>Mano de Obra</span>
                         <span class="font-weight-bold">$ {{ number_format($quote->labor_cost,  0, ',', '.') }} COP</span>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
                         <span>Materiales</span>
                         <span class="font-weight-bold">$ {{ number_format($quote->material_cost,  0, ',', '.') }} COP</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span>Costos administrativos</span>
+                        <span class="font-weight-bold">$ {{ number_format($quote->administrative_cost,  0, ',', '.') }} COP</span>
                     </div>
                     
                     <div class="d-flex justify-content-between align-items-center border-top pt-3">

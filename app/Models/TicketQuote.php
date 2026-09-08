@@ -17,6 +17,7 @@ class TicketQuote extends Model
         'description',
         'labor_cost',
         'material_cost',
+        'administrative_cost',
         'total_amount',
         'status',
         'rejection_reason',
@@ -29,6 +30,7 @@ class TicketQuote extends Model
         'approved_at'   => 'datetime',
         'labor_cost'    => 'decimal:2',
         'material_cost' => 'decimal:2',
+        'administrative_cost' => 'decimal:2',
         'total_amount'  => 'decimal:2',
     ];
 
