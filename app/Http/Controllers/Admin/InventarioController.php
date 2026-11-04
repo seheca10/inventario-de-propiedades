@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Inventario;
 use Illuminate\Http\Request;
 use App\Models\Condominio;
+use App\Models\InventoryTemplate;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use App\Models\Propiedad;
@@ -19,7 +20,10 @@ class InventarioController extends Controller
      */
     public function index()
     {
-        $inventarios = Inventario::all();
+        // OPTIMIZATION: Paginación y eager loading para evitar traer miles de registros
+        $inventarios = Inventario::with(['agenteInmobiliario', 'propiedad'])
+            ->orderBy('created_at', 'desc')
+            -> paginate(20);
 
         return view('inventarios.index', compact('inventarios'));
     }
@@ -115,5 +119,29 @@ class InventarioController extends Controller
     public function informacionBanos(Propiedad $propiedad)
     {
         return view('inventarios.banos.create', compact('propiedad'));
+    }
+
+    //Gestion de la plantilla de inventarios
+    public function manageTemplates()
+    {
+        $templates = InventoryTemplate::orderBy('created_at', 'desc')->get();
+
+        return view('inventarios.plantillas.index', compact('templates'));
+    }
+
+    public function createTemplate()
+    {
+        return view('inventarios.plantillas.create');
+    }
+
+    // Diligenciamiento del nuevo inventario
+    public function newFormatInventory()
+    {
+        return view('inventarios.nuevo.diligenciar');
+    }
+
+    public function editnewFormatInventory($inventory)
+    {
+        return view('inventarios.nuevo.editar', compact('inventory'));
     }
 }

@@ -118,6 +118,9 @@ class InventoryCreate extends Component
         $this->nombre_asesor = auth()->user()->name;
         $this->fecha        = now()->format('Y-m-d H:i');
         $this->loadCondominios();
+
+        //Tipo de propiedad por defecto
+        $this->tipo_de_propiedad = request()->query('tipo_de_propiedad', 'Residencial');
     }
 
     // Validación en tiempo real campo a campo

@@ -28,7 +28,6 @@ class Propiedad extends Model
         'lamparas',        
         'escaleras',
         'citofonos',
-        'tomas',
         'rosetas',
         'contador_luz',
         'caja_de_fusibles',
@@ -41,7 +40,6 @@ class Propiedad extends Model
         //SALA, COMEDOR Y HALL
         'puerta_hall',
         'cerradura_hall',
-        'llaves_hall',
         'ventana_hall',
         'pisos_hall',
         'paredes_hall',

@@ -168,7 +168,13 @@ class MultiStepForm extends Component
     
     public function submit() {
 
-        dd($this->fotico);
+        # DEBUG: removed dd($this->fotico) - using Log::debug below
+        if ($this->fotico) {
+            \Log::debug('File upload info', [
+                'fotico' => $this->fotico->getRealPath() ?? null,
+                'size' => $this->fotico->getSize() ?? null,
+            ]);
+        }
 
         /* dd($this->validate());
 
@@ -213,10 +219,9 @@ class MultiStepForm extends Component
 
         /* if ($this->fotico) {
             // Realizar algún proceso con el archivo
-            dd($this->fotico->temporaryUrl());
+            # DEBUG: removed dd($this->fotico->temporaryUrl());
         } else {
-            // Manejar el caso en que no hay archivo cargado
-            dd('No file uploaded');
+            # DEBUG: removed dd('No file uploaded');
         } */
 
         $validatedData = $this->validate();

@@ -51,6 +51,7 @@ class Inventario extends Model
         'lectura_medidor_gas',
         'evidencia_lectura_medidor_gas',
         'numero_inmueble',
+        'plantilla_id',
         'alcoba_de_servicio',
         'bano_de_servicio',
         'sala_de_tv',

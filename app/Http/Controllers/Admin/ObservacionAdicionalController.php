@@ -51,7 +51,12 @@ class ObservacionAdicionalController extends Controller
      */
     public function show(ObservacionAdicional $observacion)
     {
-        dd($observacion);
+        // LOG: debugging observacion data - remove or replace with proper logging in production
+        \Log::debug('Observacion show data', [
+            'observacion' => $observacion->toArray(),
+        ]);
+
+        return view('inventarios.observaciones.show', compact('observacion'));
     }
 
     /**

@@ -7,11 +7,14 @@
         <h1 class="mb-0" style="font-weight:700; color:#fff;">
             <i class="fas fa-clipboard-list mr-2"></i> Inventarios
         </h1>
-        <a data-toggle="modal" data-target="#seleccionarPropiedad" class="btn btn-success btn-sm">
+        <a href="{{ route('inventarios.diligenciar') }}" class="btn btn-success btn-sm">
             <i class="fas fa-plus mr-1"></i> Diligenciar inventario
         </a>
+        {{-- <a data-toggle="modal" data-target="#seleccionarPropiedad" class="btn btn-success btn-sm">
+            <i class="fas fa-plus mr-1"></i> Diligenciar inventario
+        </a> --}}
     </div>
-    @include('partials.seleccionar-propiedad')
+    {{-- @include('partials.seleccionar-propiedad') --}}
 @stop
 
 @section('content')
@@ -107,53 +110,91 @@
                         </td>
 
                         {{-- Acciones --}}
+                        {{-- <td class="align-middle">
+                            @switch($estado)
+
+                                @case('pendiente_propiedad')
+                                    <a href="{{ route('informacionPropiedad', $inventario) }}"
+                                    class="badge badge-success">
+                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
+                                    </a>
+                                    @break
+
+                                @case('pendiente_habitaciones')
+                                    <a href="{{ route('informacionHabitaciones', $inventario) }}"
+                                    class="badge badge-success">
+                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
+                                    </a>
+                                    @break
+
+                                @case('pendiente_firma')
+                                    <a href="{{ route('view-document', $inventario) }}"
+                                    class="badge badge-primary"
+                                    target="_blank">
+                                        <i class="fas fa-eye mr-1"></i> Ver
+                                    </a>
+
+                                    <a href="{{ route('download-document', $inventario) }}"
+                                    class="badge badge-success"
+                                    target="_blank">
+                                        <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
+                                    </a>
+                                    @break
+
+                                @default
+                                    <a href="{{ route('view-document', $inventario) }}"
+                                    class="badge badge-primary"
+                                    target="_blank">
+                                        <i class="fas fa-eye mr-1"></i> Ver
+                                    </a>
+
+                                    <a href="{{ route('download-document', $inventario) }}"
+                                    class="badge badge-success"
+                                    target="_blank">
+                                        <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
+                                    </a>
+                                    @break
+
+                            @endswitch
+                        </td> --}}
+
+                        {{-- Acciones --}}
                         <td class="align-middle">
-    @switch($estado)
+                            <div class="d-flex justify-content-center align-items-center" style="gap: 6px;">
 
-        @case('pendiente_propiedad')
-            <a href="{{ route('informacionPropiedad', $inventario) }}"
-               class="badge badge-success">
-                <i class="fas fa-arrow-right mr-1"></i> Continuar
-            </a>
-            @break
+                                {{-- Ver --}}
+                                <a href="{{ route('view-document', $inventario) }}"
+                                class="btn btn-sm btn-primary"
+                                target="_blank"
+                                title="Ver">
+                                    <i class="fas fa-eye"></i>
+                                </a>
 
-        @case('pendiente_habitaciones')
-            <a href="{{ route('informacionHabitaciones', $inventario) }}"
-               class="badge badge-success">
-                <i class="fas fa-arrow-right mr-1"></i> Continuar
-            </a>
-            @break
+                                {{-- Descargar --}}
+                                <a href="{{ route('download-document', $inventario) }}"
+                                class="btn btn-sm btn-success"
+                                target="_blank"
+                                title="Descargar">
+                                    <i class="fas fa-cloud-download-alt"></i>
+                                </a>
 
-        @case('pendiente_firma')
-            <a href="{{ route('view-document', $inventario) }}"
-               class="badge badge-primary"
-               target="_blank">
-                <i class="fas fa-eye mr-1"></i> Ver
-            </a>
+                                {{-- Editar --}}
+                                <a href="{{ route('inventarios.editar', $inventario) }}"
+                                class="btn btn-sm btn-warning"
+                                title="Editar">
+                                    <i class="fas fa-edit"></i>
+                                </a>
 
-            <a href="{{ route('download-document', $inventario) }}"
-               class="badge badge-success"
-               target="_blank">
-                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-            </a>
-            @break
+                                {{-- Firmar --}}
+                                <a href="{{ route('sign-document', $inventario) }}"
+                                class="btn btn-sm btn-info"
+                                title="Firmar">
+                                    <i class="fas fa-signature"></i>
+                                </a>
 
-        @default
-            <a href="{{ route('view-document', $inventario) }}"
-               class="badge badge-primary"
-               target="_blank">
-                <i class="fas fa-eye mr-1"></i> Ver
-            </a>
+                            </div>
+                        </td>
 
-            <a href="{{ route('download-document', $inventario) }}"
-               class="badge badge-success"
-               target="_blank">
-                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-            </a>
-            @break
-
-    @endswitch
-</td>
 
                     </tr>
                     @endforeach
