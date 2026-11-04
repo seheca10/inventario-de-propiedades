@@ -34,6 +34,15 @@
     $hasWorkReport = $workSchedule
         ? $workSchedule->reports()->exists()
         : false;
+
+    // El diagnóstico se registra desde el día de la visita (no antes).
+    $diagnosticReached = $diagnosticDate && $diagnosticDate->copy()->startOfDay()->lte(now());
+
+    $workflow = app(\App\Services\Pqrs\PqrsWorkflow::class);
+
+    // Número de WhatsApp del arrendatario con indicativo de Colombia.
+    $contactDigits = preg_replace('/[^0-9]/', '', (string) $ticket->contact_phone);
+    $contactWhatsApp = str_starts_with($contactDigits, '57') ? $contactDigits : '57' . $contactDigits;
 @endphp
 
 <div class="card card-outline card-success shadow-sm work-card" data-status="{{ $ticket->status }}">
@@ -54,7 +63,7 @@
         {{-- Arrendatario y prioridad --}}
         <div class="row mb-2">
             <div class="col-8">
-                <h5 class="text-success text-bold mb-1">{{ $ticket->tenant_name }}</h5>
+                <h5 class="text-success text-bold mb-1">{{ $ticket->contact_name }}</h5>
                 <p class="text-muted small mb-0">
                     <i class="fas fa-file-contract mr-1"></i>
                     Contrato: {{ $ticket->contract_number ?? 'N/A' }}
@@ -80,9 +89,9 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <span class="small font-weight-bold">
                 <i class="fas fa-phone-alt text-muted mr-1"></i>
-                {{ $ticket->tenant_phone }}
+                {{ $ticket->contact_phone ?: 'Sin teléfono' }}
             </span>
-            <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $ticket->tenant_phone) }}"
+            <a href="https://wa.me/{{ $contactWhatsApp }}"
                target="_blank"
                class="btn btn-xs btn-outline-success">
                 <i class="fab fa-whatsapp"></i> WhatsApp
@@ -177,8 +186,10 @@
         {{-- Acciones --}}
         <div class="d-flex justify-content-end">
             <div class="btn-group flex-wrap" style="gap:.3rem;">
+                {{-- Los botones siguen los pasos que el flujo permite al contratista (PqrsWorkflow). --}}
+
                 {{-- Aceptar caso --}}
-                @if($ticket->status === 'assigned_pending_accept')
+                @if($workflow->can($ticket, 'accept'))
                     <form action="{{ route('contractors.accept-ticket', $ticket->id) }}" method="POST" class="d-inline">
                         @csrf
                         <button type="submit" class="btn bg-teal text-white btn-sm font-weight-bold">
@@ -188,14 +199,14 @@
                 @endif
 
                 {{-- Registrar visita de diagnóstico --}}
-                @if($ticket->status === 'visit_scheduled_confirmed' && $diagnosticSchedule && $diagnosticDate)
-                    @if($isDiagnosticToday && !$hasDiagnosticReport)
+                @if($workflow->can($ticket, 'report_diagnosis') && $diagnosticSchedule && $diagnosticDate)
+                    @if($diagnosticReached && !$hasDiagnosticReport)
                         <a href="{{ route('contractors.register-schedule-view', $ticket->id) }}"
                            class="btn btn-sm bg-purple text-white font-weight-bold shadow-sm">
                             <i class="fas fa-file-signature mr-1"></i>
-                            Registrar Visita
+                            Registrar Diagnóstico
                         </a>
-                    @elseif(!$isDiagnosticToday)
+                    @elseif(!$diagnosticReached)
                         <button class="btn btn-sm btn-outline-secondary"
                                 disabled
                                 title="Disponible el {{ $diagnosticDate->format('d/m/Y') }}">
@@ -205,8 +216,8 @@
                     @endif
                 @endif
 
-                {{-- Cotizar --}}
-                @if($ticket->can_quote)
+                {{-- Cotizar (también tras un rechazo, si el operador pidió nueva cotización) --}}
+                @if($workflow->can($ticket, 'submit_quote'))
                     <button data-toggle="modal"
                             data-target="#modalQuote-{{ $ticket->id }}"
                             class="btn btn-primary btn-sm font-weight-bold">
@@ -215,8 +226,8 @@
                     </button>
                 @endif
 
-                {{-- Iniciar trabajo --}}
-                @if($ticket->status === 'work_scheduled_confirmed' && $workSchedule && $workDate)
+                {{-- Iniciar trabajo (el día programado) --}}
+                @if($workflow->can($ticket, 'start_work') && $workSchedule && $workDate)
                     @if($isWorkToday && !$hasWorkReport)
                         <form action="{{ route('start.work-schedule', $ticket->id) }}" method="POST">
                             @csrf
@@ -236,22 +247,13 @@
                     @endif
                 @endif
 
-                {{-- Finalizar trabajo --}}
-                @if($ticket->status === 'in_progress' && $workSchedule && $workDate)
-                    @if($isWorkToday && !$hasWorkReport)
-                        <a href="{{ route('contractors.register-schedule-view', $ticket->id) }}"
-                           class="btn btn-sm btn-success font-weight-bold shadow-sm">
-                            <i class="fas fa-check-double mr-1"></i>
-                            Finalizar Trabajo
-                        </a>
-                    @elseif(!$isWorkToday)
-                        <button class="btn btn-sm btn-outline-secondary"
-                                disabled
-                                title="Disponible el {{ $workDate->format('d/m/Y') }}">
-                            <i class="fas fa-lock mr-1"></i>
-                            Finalizar Trabajo
-                        </button>
-                    @endif
+                {{-- Finalizar trabajo: disponible mientras está en ejecución (puede tomar varios días) --}}
+                @if($workflow->can($ticket, 'finish_work'))
+                    <a href="{{ route('contractors.register-schedule-view', $ticket->id) }}"
+                       class="btn btn-sm btn-success font-weight-bold shadow-sm">
+                        <i class="fas fa-check-double mr-1"></i>
+                        Finalizar Trabajo
+                    </a>
                 @endif
 
                 {{-- Ver detalle --}}

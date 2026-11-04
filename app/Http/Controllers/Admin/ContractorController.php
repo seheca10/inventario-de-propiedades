@@ -77,7 +77,10 @@ class ContractorController extends Controller
     public function admin(Request $request)
     {
         $contractor = Contractor::with([
-            'ticketAssignments' => fn ($query) => $query->orderBy('created_at', 'desc'),
+            // Las asignaciones que pasaron a otro contratista ya no son suyas.
+            'ticketAssignments' => fn ($query) => $query
+                ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'reassigned'))
+                ->orderBy('created_at', 'desc'),
             'ticketAssignments.ticket.assignments',
             'ticketAssignments.ticket.quotes',
             'ticketAssignments.ticket.owner',

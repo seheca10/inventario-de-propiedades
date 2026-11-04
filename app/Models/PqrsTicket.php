@@ -180,7 +180,7 @@ class PqrsTicket extends Model
         $ownerActions = ['quoted_owner', 'quoted_owner_reminder'];
         $contractorActions = [
             'assigned_pending_accept', 'scheduledContractor', 'work_scheduled_tenant_choice',
-            'work_scheduled_confirmed', 'approvedContractor', 'quoted_pending_reminder',
+            'work_scheduled_confirmed', 'approvedContractor', 'quoted_pending_reminder', 'contractor_contact',
         ];
 
         $phoneClean = match (true) {
@@ -222,6 +222,7 @@ class PqrsTicket extends Model
             'scheduledSuccessContractor' => "Hola *{$arrendatario}*, confirmamos la visita de diagnóstico para el *{$fechaDiag}*.",
             'diagnosed' => "Hola *{$agencyName}*, realicé el diagnóstico del radicado *{$this->ticket_number}* y procedo a cotizar.",
             'quoted_pending_reminder' => "Hola *{$contratista}*, tienes pendiente la cotización del radicado *{$this->ticket_number}*: \n{$urlContratista}",
+            'contractor_contact' => "Hola *{$contratista}*, te escribimos de *{$agencyName}* por el radicado *{$this->ticket_number}* ({$motivo}).",
             'quoted_notify_agency' => "Hola *{$agencyName}*, he cargado la cotización para el radicado *{$this->ticket_number}*.",
             'quoted_owner' => "Hola *{$propietario}*, revise la cotización del radicado *{$this->ticket_number}* ({$motivo}) aquí: \n{$urlCotizacion}",
             'quoted_owner_reminder' => "Hola *{$propietario}*, recordatorio de cotización pendiente del ticket *{$this->ticket_number}*: \n{$urlCotizacion}",
@@ -333,12 +334,9 @@ class PqrsTicket extends Model
     }
 
     //Accessor para saber si el ticket puede generar cotización (solo si fue aceptado por el contratista y no tiene cotización aprobada o pendiente)
-    public function getCanQuoteAttribute()
+    public function getCanQuoteAttribute(): bool
     {
-        return $this->status === 'quoted_pending'
-            && $this->is_accepted_by_contractor
-            && !$this->approved_quote
-            && !$this->pending_quote;
+        return app(\App\Services\Pqrs\PqrsWorkflow::class)->can($this, 'submit_quote');
     }
 
     // Accesor para obtener si aún no esta asignado el ticket

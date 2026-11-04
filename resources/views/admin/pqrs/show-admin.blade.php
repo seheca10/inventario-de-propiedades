@@ -32,7 +32,18 @@
 @stop
 
 @section('content')
+@php
+    // Pasos disponibles según el flujo regulado (App\Services\Pqrs\PqrsWorkflow).
+    $workflow = app(\App\Services\Pqrs\PqrsWorkflow::class);
+    $diagSchedule = $ticket->confirmed_diagnostic_schedule;
+    $workSchedule = $ticket->confirmed_work_schedule;
+    $visitDate = fn ($schedule) => $schedule?->scheduled_at?->translatedFormat('l d \d\e F \a \l\a\s h:i A') ?? '—';
+@endphp
 <div class="row">
+
+<div class="col-12">
+    @include('partials.flash-messages')
+</div>
 
 {{-- ══════════════════════════════════════════════════════════════════
      BANNERS CONTEXTUALES — uno activo por estado
@@ -45,7 +56,13 @@
         <div class="ab-icon"><i class="fas fa-exclamation-triangle"></i></div>
         <div class="ab-body">
             <p class="ab-title">Ticket pendiente de validación</p>
-            <p class="ab-desc">Completa el número de contrato y vincula al propietario antes de asignar un técnico.</p>
+            <p class="ab-desc">
+                @if($ticket->source === 'tenant' && !$ticket->tenant_id)
+                    Radicado por el arrendatario. Verifica su identidad y el apartamento reportado antes de asignar un técnico.
+                @else
+                    Confirma apartamento, propietario y prioridad antes de asignar un técnico.
+                @endif
+            </p>
         </div>
         <div class="ab-actions">
             <button class="ab-btn ab-btn-primary" data-toggle="modal" data-target="#modalValidateTicket">
@@ -92,6 +109,9 @@
             <a href="{{ $ticket->getWhatsAppLink('assigned_pending_accept') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
                 <i class="fab fa-whatsapp mr-1"></i> Solicitar aceptación
             </a>
+            <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#assignmentTicket">
+                <i class="fas fa-exchange-alt mr-1"></i> Reasignar
+            </button>
         </div>
     </div>
 </div>
@@ -117,38 +137,20 @@
 
 {{-- ── 5. VISIT_SCHEDULED ────────────────────────────────────────── --}}
 @if($ticket->status === 'visit_scheduled')
-@php
-    $diagSch       = $ticket->schedules()->where('type','diagnostic')->latest()->first();
-    $tenantPicked  = $diagSch && $diagSch->confirmed_at;
-@endphp
 <div class="col-12 mb-3">
-    <div class="action-banner {{ $tenantPicked ? 'banner-teal' : 'banner-info' }}">
-        <div class="ab-icon">
-            <i class="fas {{ $tenantPicked ? 'fa-user-clock' : 'fa-calendar-alt' }}"></i>
-        </div>
+    <div class="action-banner banner-info">
+        <div class="ab-icon"><i class="fas fa-calendar-alt"></i></div>
         <div class="ab-body">
-            @if(!$tenantPicked)
-                <p class="ab-title">Agenda de diagnóstico enviada</p>
-                <p class="ab-desc">Esperando que el arrendatario elija una de las fechas propuestas.</p>
-            @else
-                <p class="ab-title">¡Arrendatario eligió fecha de diagnóstico!</p>
-                <p class="ab-desc">
-                    Seleccionó:
-                    <strong>{{ \Carbon\Carbon::parse($diagSch->confirmed_at)->translatedFormat('l d \d\e F \a \l\a\s h:i A') }}</strong>.
-                    Notifica al técnico para que confirme su asistencia.
-                </p>
-            @endif
+            <p class="ab-title">Fechas de diagnóstico propuestas</p>
+            <p class="ab-desc">Esperando que el arrendatario elija una desde su enlace de seguimiento. Si ninguna le sirve, puedes proponer otras.</p>
         </div>
         <div class="ab-actions">
-            @if(!$tenantPicked)
-                <a href="{{ $ticket->getWhatsAppLink('visitScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                    <i class="fab fa-whatsapp mr-1"></i> Recordar agenda al arrendatario
-                </a>
-            @else
-                <a href="{{ $ticket->getWhatsAppLink('scheduledContractor') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                    <i class="fab fa-whatsapp mr-1"></i> Avisar fecha al técnico
-                </a>
-            @endif
+            <a href="{{ $ticket->getWhatsAppLink('visitScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+                <i class="fab fa-whatsapp mr-1"></i> Enviar enlace al arrendatario
+            </a>
+            <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#modalSchedule-{{ $ticket->id }}">
+                <i class="fas fa-calendar-plus mr-1"></i> Proponer otras fechas
+            </button>
         </div>
     </div>
 </div>
@@ -156,22 +158,21 @@
 
 {{-- ── 6. VISIT_SCHEDULED_CONFIRMED ─────────────────────────────── --}}
 @if($ticket->status === 'visit_scheduled_confirmed')
-@php
-    $diagSch = $ticket->schedules()->where('type','diagnostic')->whereNotNull('confirmed_at')->latest()->first();
-@endphp
 <div class="col-12 mb-3">
     <div class="action-banner banner-purple">
         <div class="ab-icon"><i class="fas fa-calendar-check"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Visita de diagnóstico confirmada por el técnico</p>
+            <p class="ab-title">El arrendatario eligió la fecha de diagnóstico</p>
             <p class="ab-desc">
-                Fecha acordada:
-                <strong>{{ $diagSch ? \Carbon\Carbon::parse($diagSch->confirmed_at)->translatedFormat('l d \d\e F \a \l\a\s h:i A') : '—' }}</strong>.
-                Recuerda al arrendatario que esté disponible.
+                Visita: <strong>{{ $visitDate($diagSchedule) }}</strong>.
+                Avisa al técnico; después de la visita él registrará el diagnóstico desde su panel.
             </p>
         </div>
         <div class="ab-actions">
-            <a href="{{ $ticket->getWhatsAppLink('scheduledSuccessContractor') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+            <a href="{{ $ticket->getWhatsAppLink('scheduledContractor') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+                <i class="fab fa-whatsapp mr-1"></i> Avisar al técnico
+            </a>
+            <a href="{{ $ticket->getWhatsAppLink('scheduledSuccessContractor') }}" target="_blank" class="ab-btn ab-btn-secondary">
                 <i class="fab fa-whatsapp mr-1"></i> Recordar al arrendatario
             </a>
         </div>
@@ -181,37 +182,19 @@
 
 {{-- ── 7. DIAGNOSED ──────────────────────────────────────────────── --}}
 @if($ticket->status === 'diagnosed')
-@php
-    $diagnosedSchedule = $ticket->schedules()->where('type','diagnostic')->whereNotNull('confirmed_at')->first();
-@endphp
-@if($diagnosedSchedule)
-<div class="col-12 mb-3">
-    <div class="action-banner banner-purple">
-        <div class="ab-icon"><i class="fas fa-clipboard-check"></i></div>
-        <div class="ab-body">
-            <p class="ab-title">Diagnóstico registrado — Revisa antes de habilitar la cotización</p>
-            <p class="ab-desc">Verifica el reporte técnico y la firma del arrendatario. Una vez validado, el técnico podrá cotizar.</p>
-        </div>
-        <div class="ab-actions">
-            <a data-toggle="modal" data-target="#reviewSchedule-{{ $ticket->id }}" class="ab-btn ab-btn-primary">
-                <i class="fas fa-eye mr-1"></i> Revisar y Validar Visita
-            </a>
-        </div>
-    </div>
-</div>
-@endif
-@endif
-
-{{-- ── 8. QUOTED_PENDING ─────────────────────────────────────────── --}}
-@if($ticket->status === 'quoted_pending')
 <div class="col-12 mb-3">
     <div class="action-banner banner-warning">
         <div class="ab-icon"><i class="fas fa-calculator"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Técnico pendiente de generar la cotización</p>
-            <p class="ab-desc">El técnico debe subir el presupuesto desde su panel. Puedes recordárselo.</p>
+            <p class="ab-title">Diagnóstico registrado — Pendiente la cotización del técnico</p>
+            <p class="ab-desc">El técnico debe cargar el presupuesto desde su panel. Puedes revisar su reporte o recordárselo.</p>
         </div>
         <div class="ab-actions">
+            @if($diagSchedule)
+                <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#reviewSchedule-{{ $ticket->id }}">
+                    <i class="fas fa-eye mr-1"></i> Ver reporte
+                </button>
+            @endif
             <a href="{{ $ticket->getWhatsAppLink('quoted_pending_reminder') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
                 <i class="fab fa-whatsapp mr-1"></i> Recordar al técnico
             </a>
@@ -281,10 +264,19 @@
         <div class="ab-icon"><i class="fas fa-times-circle"></i></div>
         <div class="ab-body">
             <p class="ab-title">Cotización rechazada por el propietario</p>
-            <p class="ab-desc">Motivo: <em>{{ $ticket->rejected_quote?->rejection_reason ?? 'No especificado' }}</em>. Contacta al técnico para revisar el presupuesto.</p>
+            <p class="ab-desc">Motivo: <em>{{ $ticket->rejected_quote?->rejection_reason ?? 'No especificado' }}</em>. Decide cómo continuar: pedir una nueva cotización al mismo técnico, reasignar a otro o cancelar el ticket.</p>
         </div>
         <div class="ab-actions">
-            <a href="{{ $ticket->getWhatsAppLink('quoted_pending_reminder') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+            <form action="{{ route('pqrs.requote', $ticket) }}" method="POST" class="d-inline">
+                @csrf
+                <button type="submit" class="ab-btn ab-btn-primary">
+                    <i class="fas fa-redo mr-1"></i> Pedir nueva cotización
+                </button>
+            </form>
+            <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#assignmentTicket">
+                <i class="fas fa-exchange-alt mr-1"></i> Reasignar técnico
+            </button>
+            <a href="{{ $ticket->getWhatsAppLink('contractor_contact') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
                 <i class="fab fa-whatsapp mr-1"></i> Contactar técnico
             </a>
         </div>
@@ -294,38 +286,20 @@
 
 {{-- ── 12. WORK_SCHEDULED ────────────────────────────────────────── --}}
 @if($ticket->status === 'work_scheduled')
-@php
-    $workSch          = $ticket->schedules()->where('type','work')->latest()->first();
-    $workTenantPicked = $workSch && $workSch->confirmed_at;
-@endphp
 <div class="col-12 mb-3">
-    <div class="action-banner {{ $workTenantPicked ? 'banner-teal' : 'banner-info' }}">
-        <div class="ab-icon">
-            <i class="fas {{ $workTenantPicked ? 'fa-check-circle' : 'fa-tools' }}"></i>
-        </div>
+    <div class="action-banner banner-info">
+        <div class="ab-icon"><i class="fas fa-tools"></i></div>
         <div class="ab-body">
-            @if(!$workTenantPicked)
-                <p class="ab-title">Agenda de trabajo enviada — Esperando confirmación del arrendatario</p>
-                <p class="ab-desc">El arrendatario debe elegir la fecha de entre las opciones enviadas para la ejecución del trabajo.</p>
-            @else
-                <p class="ab-title">¡Arrendatario confirmó la fecha de trabajo!</p>
-                <p class="ab-desc">
-                    Seleccionó:
-                    <strong>{{ \Carbon\Carbon::parse($workSch->confirmed_at)->translatedFormat('l d \d\e F \a \l\a\s h:i A') }}</strong>.
-                    Notifica al técnico para que esté listo.
-                </p>
-            @endif
+            <p class="ab-title">Fechas de trabajo propuestas</p>
+            <p class="ab-desc">Esperando que el arrendatario elija la fecha para ejecutar el trabajo. Si ninguna le sirve, puedes proponer otras.</p>
         </div>
         <div class="ab-actions">
-            @if(!$workTenantPicked)
-                <a href="{{ $ticket->getWhatsAppLink('workScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                    <i class="fab fa-whatsapp mr-1"></i> Enviar agenda al arrendatario
-                </a>
-            @else
-                <a href="{{ $ticket->getWhatsAppLink('work_scheduled_tenant_choice') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                    <i class="fab fa-whatsapp mr-1"></i> Avisar fecha al técnico
-                </a>
-            @endif
+            <a href="{{ $ticket->getWhatsAppLink('workScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+                <i class="fab fa-whatsapp mr-1"></i> Enviar enlace al arrendatario
+            </a>
+            <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#modalSchedule-{{ $ticket->id }}">
+                <i class="fas fa-calendar-plus mr-1"></i> Proponer otras fechas
+            </button>
         </div>
     </div>
 </div>
@@ -333,23 +307,19 @@
 
 {{-- ── 13. WORK_SCHEDULED_CONFIRMED ─────────────────────────────── --}}
 @if($ticket->status === 'work_scheduled_confirmed')
-@php
-    $workSch = $ticket->schedules()->where('type','work')->whereNotNull('confirmed_at')->latest()->first();
-@endphp
 <div class="col-12 mb-3">
     <div class="action-banner banner-teal">
         <div class="ab-icon"><i class="fas fa-calendar-check"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Visita de trabajo confirmada por el arrendatario</p>
+            <p class="ab-title">El arrendatario eligió la fecha del trabajo</p>
             <p class="ab-desc">
-                Fecha:
-                <strong>{{ $workSch ? \Carbon\Carbon::parse($workSch->confirmed_at)->translatedFormat('l d \d\e F \a \l\a\s h:i A') : '—' }}</strong>.
-                Recuerda al arrendatario que esté disponible.
+                Trabajo: <strong>{{ $visitDate($workSchedule) }}</strong>.
+                El técnico marcará el inicio desde su panel.
             </p>
         </div>
         <div class="ab-actions">
             <a href="{{ $ticket->getWhatsAppLink('work_scheduled_confirmed') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                <i class="fab fa-whatsapp mr-1"></i> Avisa al contratista
+                <i class="fab fa-whatsapp mr-1"></i> Avisar al técnico
             </a>
         </div>
     </div>
@@ -363,10 +333,10 @@
         <div class="ab-icon"><i class="fas fa-hammer"></i></div>
         <div class="ab-body">
             <p class="ab-title">Trabajo en ejecución</p>
-            <p class="ab-desc">El técnico está realizando el trabajo. Cuando finalice lo reportará desde su panel y el ticket pasará a <em>Trabajo reportado</em>.</p>
+            <p class="ab-desc">El técnico está realizando el trabajo. Al terminar lo reportará con evidencias desde su panel.</p>
         </div>
         <div class="ab-actions">
-            <a href="{{ $ticket->getWhatsAppLink('assigned_pending_accept') }}" target="_blank" class="ab-btn ab-btn-secondary">
+            <a href="{{ $ticket->getWhatsAppLink('contractor_contact') }}" target="_blank" class="ab-btn ab-btn-secondary">
                 <i class="fab fa-whatsapp mr-1"></i> Contactar técnico
             </a>
         </div>
@@ -374,14 +344,14 @@
 </div>
 @endif
 
-{{-- ── 15. WORK_REPORTED ─────────────────────────────────────────── --}}
-@if($ticket->status === 'work_reported')
+{{-- ── 15. FINISHED ──────────────────────────────────────────────── --}}
+@if($ticket->status === 'finished')
 <div class="col-12 mb-3">
     <div class="action-banner banner-success">
-        <div class="ab-icon"><i class="fas fa-clipboard-check"></i></div>
+        <div class="ab-icon"><i class="fas fa-check-double"></i></div>
         <div class="ab-body">
             <p class="ab-title">Trabajo reportado como finalizado — Verificar y cerrar</p>
-            <p class="ab-desc">El técnico reportó que terminó. Confirma la conformidad del arrendatario y el pago antes de cerrar.</p>
+            <p class="ab-desc">Confirma la conformidad del arrendatario y el pago; luego cierra el ticket con el costo final y la calificación.</p>
         </div>
         <div class="ab-actions">
             <a href="{{ $ticket->getWhatsAppLink('completed') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
@@ -395,19 +365,14 @@
 </div>
 @endif
 
-{{-- ── 16. FINISHED ──────────────────────────────────────────────── --}}
-@if($ticket->status === 'finished')
+{{-- ── 16. CANCELLED ─────────────────────────────────────────────── --}}
+@if($ticket->status === 'cancelled')
 <div class="col-12 mb-3">
-    <div class="action-banner banner-success">
-        <div class="ab-icon"><i class="fas fa-check-double"></i></div>
+    <div class="action-banner banner-danger">
+        <div class="ab-icon"><i class="fas fa-ban"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Proceso finalizado — Listo para cierre definitivo</p>
-            <p class="ab-desc">Todo está verificado. Procede al cierre del ticket con el resumen de satisfacción y pago.</p>
-        </div>
-        <div class="ab-actions">
-            <button class="ab-btn ab-btn-success" data-toggle="modal" data-target="#modalCloseTicket-{{ $ticket->id }}">
-                <i class="fas fa-archive mr-1"></i> Cerrar Ticket
-            </button>
+            <p class="ab-title">Ticket cancelado {{ $ticket->cancelled_at ? 'el ' . $ticket->cancelled_at->format('d/m/Y H:i') : '' }}</p>
+            <p class="ab-desc">Motivo: <em>{{ $ticket->cancellation_reason ?: 'No especificado' }}</em></p>
         </div>
     </div>
 </div>
@@ -622,7 +587,7 @@
                     <span class="badge badge-warning px-3 text-dark">En revisión</span>
                 @elseif($ticket->rejected_quote)
                     <span class="badge badge-danger px-3">Rechazada</span>
-                @elseif($ticket->status === 'quoted_pending')
+                @elseif($ticket->status === 'diagnosed')
                     <span class="badge badge-secondary px-3">Pendiente técnico</span>
                 @else
                     <span class="badge badge-secondary px-3">Sin registrar</span>
@@ -787,37 +752,44 @@
     <div class="card card-outline card-warning shadow-sm" style="border-radius:12px;">
         <div class="card-header border-0"><h3 class="card-title font-weight-bold text-sm"><i class="fas fa-bolt mr-2 text-warning"></i>Acciones Rápidas</h3></div>
         <div class="card-body p-2">
+            {{-- Solo se muestran los pasos que el flujo permite en el estado actual. --}}
             <div class="d-flex flex-column" style="gap:.35rem;">
-                @if($ticket->status === 'created')
+                @if($workflow->can($ticket, 'validate'))
                     <button class="btn btn-warning btn-block text-left btn-sm" data-toggle="modal" data-target="#modalValidateTicket">
                         <i class="fas fa-edit mr-2"></i> Completar y Validar
                     </button>
                 @endif
-                @if($ticket->status === 'validated' && !$ticket->is_assigned)
+                @if($workflow->can($ticket, 'assign'))
                     <button class="btn btn-info btn-block text-left btn-sm" data-toggle="modal" data-target="#assignmentTicket">
-                        <i class="fas fa-user-plus mr-2"></i> Asignar Técnico
+                        <i class="fas fa-user-plus mr-2"></i> {{ $ticket->is_assigned ? 'Reasignar técnico' : 'Asignar técnico' }}
                     </button>
                 @endif
-                @if(in_array($ticket->status, ['assigned','approved']))
+                @if($workflow->can($ticket, 'propose_visit') || $workflow->can($ticket, 'propose_work'))
                     <button class="btn bg-indigo text-white btn-block text-left btn-sm" data-toggle="modal" data-target="#modalSchedule-{{ $ticket->id }}">
-                        <i class="fas fa-calendar-plus mr-2"></i> Habilitar Agenda
+                        <i class="fas fa-calendar-plus mr-2"></i> Proponer fechas
                     </button>
                 @endif
-                @if(in_array($ticket->status, ['work_reported','finished']))
+                @if($workflow->can($ticket, 'request_requote'))
+                    <form action="{{ route('pqrs.requote', $ticket) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-primary btn-block text-left btn-sm">
+                            <i class="fas fa-redo mr-2"></i> Pedir nueva cotización
+                        </button>
+                    </form>
+                @endif
+                @if($workflow->can($ticket, 'close'))
                     <button class="btn btn-success btn-block text-left btn-sm" data-toggle="modal" data-target="#modalCloseTicket-{{ $ticket->id }}">
                         <i class="fas fa-archive mr-2"></i> Cerrar Ticket
                     </button>
                 @endif
-                @if(in_array($ticket->status, ['created','validated']))
-                    <button class="btn btn-outline-secondary btn-block text-left btn-sm" data-toggle="modal" data-target="#modalValidateTicket">
-                        <i class="fas fa-edit mr-2"></i> Editar Información
+                @if($workflow->can($ticket, 'cancel'))
+                    <button class="btn btn-outline-danger btn-block text-left btn-sm" data-toggle="modal" data-target="#modalCancelTicket">
+                        <i class="fas fa-ban mr-2"></i> Cancelar ticket
                     </button>
                 @endif
-                @if($ticket->status !== 'closed')
-                    <button class="btn btn-outline-danger btn-block text-left btn-sm">
-                        <i class="fas fa-trash mr-2"></i> Eliminar Ticket
-                    </button>
-                @endif
+                @unless($ticket->is_open)
+                    <p class="text-muted small mb-0 px-2">Ticket {{ strtolower($ticket->status_label) }}: no hay acciones pendientes.</p>
+                @endunless
             </div>
         </div>
     </div>
@@ -829,10 +801,10 @@
 @include('partials.pqrs.assignment')
 @include('partials.pqrs.contractors.modal-schedule')
 @include('partials.pqrs.modal-close-ticket')
-@php
-    $diagnosedSchedule = $ticket->schedules()->where('type','diagnostic')->whereNotNull('confirmed_at')->first();
-@endphp
-@include('partials.pqrs.contractors.modal-review-schedule', ['diagnosedSchedule' => $diagnosedSchedule])
+@if($workflow->can($ticket, 'cancel'))
+    @include('partials.pqrs.modal-cancel-ticket')
+@endif
+@include('partials.pqrs.contractors.modal-review-schedule')
 
 </div>
 @stop

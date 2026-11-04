@@ -64,13 +64,13 @@
         return in_array($ticket->status, [
             'created', 'validated', 'assigned_pending_accept', 'assigned', 
             'visit_scheduled', 'visit_scheduled_confirmed', 'diagnosed', 
-            'quoted_pending', 'quoted', 'approved', 'work_scheduled', 'work_scheduled_confirmed'
+            'quoted', 'approved', 'work_scheduled', 'work_scheduled_confirmed'
         ]);
     });
     
     // 2. Tickets En Ejecución Activa
     $inProgressTickets = $allTickets->filter(function($ticket) {
-        return in_array($ticket->status, ['in_progress', 'work_reported']);
+        return in_array($ticket->status, ['in_progress', 'finished']);
     });
 
     // 3. Tickets Finalizados / Cerrados

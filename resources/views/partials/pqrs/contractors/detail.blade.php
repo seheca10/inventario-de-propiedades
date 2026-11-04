@@ -47,11 +47,11 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <strong>Inquilino</strong>
-                                <p class="text-muted mb-3">{{ $ticket->tenant_name }}</p>
+                                <p class="text-muted mb-3">{{ $ticket->contact_name }}</p>
                             </div>
                             <div class="col-md-6">
                                 <strong>Teléfono</strong>
-                                <p class="text-muted mb-3">{{ $ticket->tenant_phone }}</p>
+                                <p class="text-muted mb-3">{{ $ticket->contact_phone }}</p>
                             </div>
                         </div>
 

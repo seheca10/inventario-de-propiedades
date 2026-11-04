@@ -203,7 +203,7 @@
                     </div>
                     <div class="info-cell">
                         <label>Arrendatario</label>
-                        <span>{{ $ticket->tenant_name }}</span>
+                        <span>{{ $ticket->contact_name }}</span>
                     </div>
                     <div class="info-cell">
                         <label>Tipo de Visita</label>

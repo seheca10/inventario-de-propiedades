@@ -1,9 +1,7 @@
 @php
-    // Detectar si ya hay una visita de diagnóstico confirmada
-    $hasConfirmedDiagnostic = $ticket->schedules()
-        ->where('type', 'diagnostic')
-        ->whereNotNull('confirmed_at')
-        ->exists();
+    // El tipo de visita lo define la fase del flujo: tras aprobar la cotización
+    // se agenda el trabajo; antes, el diagnóstico.
+    $hasConfirmedDiagnostic = in_array($ticket->status, ['approved', 'work_scheduled'], true);
 @endphp
 
 <div class="modal fade" id="modalSchedule-{{ $ticket->id }}" tabindex="-1" role="dialog">
@@ -37,20 +35,11 @@
                             <i class="fas fa-tools text-primary mr-1"></i> Motivo de la visita
                         </label>
 
-                        @if($hasConfirmedDiagnostic)
-                            {{-- Ya hubo diagnóstico: forzar 'work', no permitir cambio --}}
-                            <input type="hidden" name="type" value="work">
-                            <input type="text"
-                                   class="form-control bg-light"
-                                   value="Realización de trabajo"
-                                   disabled>
-                        @else
-                            {{-- Aún no hay diagnóstico: permitir elegir --}}
-                            <select name="type" class="form-control" required>
-                                <option value="diagnostic" selected>Diagnóstico</option>
-                                <option value="work">Realización de trabajo</option>
-                            </select>
-                        @endif
+                        <input type="hidden" name="type" value="{{ $hasConfirmedDiagnostic ? 'work' : 'diagnostic' }}">
+                        <input type="text"
+                               class="form-control bg-light"
+                               value="{{ $hasConfirmedDiagnostic ? 'Realización de trabajo' : 'Diagnóstico' }}"
+                               disabled>
                     </div>
 
                     <div class="form-group">

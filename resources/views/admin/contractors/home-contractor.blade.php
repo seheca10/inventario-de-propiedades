@@ -7,6 +7,7 @@
 @stop
 
 @section('content')
+@include('partials.flash-messages')
 <div class="card">
     <div class="card-body">
         @if($contractor->ticketAssignments->isEmpty())
