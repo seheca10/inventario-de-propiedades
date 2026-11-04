@@ -348,9 +348,9 @@ class InventarioFormulario
 
     /**
      * Tipo de una sección según sus campos (más robusto que el título, que el
-     * usuario puede cambiar o duplicar).
+     * usuario puede cambiar o duplicar). También lo usa el TemplateBuilder.
      */
-    private function inferirTipo(array $campos): string
+    public function inferirTipo(array $campos): string
     {
         $mejorTipo = 'otra';
         $mejorPuntaje = 0.0;

@@ -6,6 +6,7 @@ use App\Models\InventoryTemplate;
 use App\Models\InventoryTemplateItem;
 use App\Models\Condominio;
 use Livewire\Component;
+use App\Services\Inventarios\InventarioFormulario;
 use App\Services\SeccionFields;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -194,12 +195,13 @@ class TemplateBuilder extends Component
         $areas = [];
         
         foreach ($items as $item) {
-            $key = $item->area_tipo . '_' . $item->area_nombre;
-            
+            // Misma agrupación que InventarioFormulario::desdePlantilla (posición + título).
+            $key = $item->orden . '|' . $item->area_nombre;
+
             if (!isset($areas[$key])) {
                 $areas[$key] = [
                     'id' => 'sec_' . uniqid(),
-                    'tipo' => $this->determinarTipoPorArea($item->area_tipo, $item->area_nombre),
+                    'tipo' => null, // se infiere de los campos al terminar de agrupar
                     'titulo' => $item->area_nombre,
                     'area_tipo' => $item->area_tipo,
                     'campos' => [],
@@ -219,38 +221,18 @@ class TemplateBuilder extends Component
         }
         
         usort($areas, fn($a, $b) => ($a['order'] ?? 0) - ($b['order'] ?? 0));
-        
+
+        // El tipo se deduce de los campos, no del título (que el usuario puede cambiar):
+        // antes entrada, sala y cocina se cargaban como 'propiedad' genérica.
+        $formulario = app(InventarioFormulario::class);
+
         foreach ($areas as $area) {
             unset($area['order']);
+            $area['tipo'] = $formulario->inferirTipo(array_keys($area['campos']));
             $secciones[] = $area;
         }
-        
+
         return $secciones;
-    }
-    
-    private function determinarTipoPorArea(string $areaTipo, string $areaNombre): string
-    {
-        // 1. Distinguir la Principal. El baño se evalúa primero porque su título
-        //    ("Baño Alcoba Principal") también contiene "Alcoba Principal"; al revés,
-        //    el baño se cargaba como alcoba y al guardar se perdía un baño del conteo.
-        if (str_contains($areaNombre, 'Baño Principal') || str_contains($areaNombre, 'Bano Principal') || (str_contains($areaNombre, 'Principal') && (str_contains($areaNombre, 'Baño') || str_contains($areaNombre, 'Bano')))) {
-            return 'bano_principal';
-        }
-
-        if (str_contains($areaNombre, 'Alcoba Principal') || (str_contains($areaNombre, 'Principal') && (str_contains($areaNombre, 'Habitaci') || str_contains($areaNombre, 'Alcoba')))) {
-            return 'alcoba_principal';
-        }
-
-        // 2. Distinguir las Adicionales
-        if (str_contains($areaNombre, 'Habitación') || str_contains($areaNombre, 'Habitacion') || str_contains($areaNombre, 'Alcoba')) {
-            return 'habitacion_adicional';
-        }
-        
-        if (str_contains($areaNombre, 'Baño') || str_contains($areaNombre, 'Bano')) {
-            return 'bano_adicional';
-        }
-        
-        return $areaTipo;
     }
 
     private function crearSeccion(string $tipo, ?int $numero = null): array

@@ -45,7 +45,16 @@ class InventarioController extends Controller
 
     public function createTemplate()
     {
-        return view('inventarios.plantillas.create');
+        return view('inventarios.plantillas.create', ['plantilla' => null]);
+    }
+
+    /**
+     * Editar una plantilla. Los inventarios ya creados no cambian: guardan su
+     * propia estructura de secciones; el cambio aplica a los inventarios nuevos.
+     */
+    public function editTemplate(InventoryTemplate $template)
+    {
+        return view('inventarios.plantillas.create', ['plantilla' => $template]);
     }
 
     /**

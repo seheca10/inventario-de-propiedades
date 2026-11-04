@@ -274,9 +274,7 @@
                             <div class="actions">
 
                                 {{-- EDITAR --}}
-                                <a href="#"
-                                   data-toggle="modal"
-                                   data-target="#editTemplate-{{ $template->id }}"
+                                <a href="{{ route('inventory-templates.edit', $template) }}"
                                    class="action-btn edit"
                                    title="Editar">
 
@@ -284,25 +282,7 @@
 
                                 </a>
 
-
-                                {{-- ELIMINAR --}}
-                                <form method="POST"
-                                      {{-- action="{{ route('inventory-templates.destroy', $template->id) }}" --}}
-                                      class="d-inline">
-
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="submit"
-                                            class="action-btn delete"
-                                            title="Eliminar"
-                                            onclick="return confirm('¿Desea eliminar este registro?')">
-
-                                        <i class="fas fa-trash-alt"></i>
-
-                                    </button>
-
-                                </form>
+                                {{-- ELIMINAR: pendiente de definir (hay inventarios que referencian la plantilla). --}}
 
                             </div>
 

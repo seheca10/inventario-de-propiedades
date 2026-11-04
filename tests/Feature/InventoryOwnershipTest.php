@@ -75,6 +75,7 @@ class InventoryOwnershipTest extends TestCase
             "/inventarios/informacion-de-la-propiedad/{$this->inventario->id}",
             "/informacion-propiedad/habitaciones/{$propiedad->id}",
             '/habitaciones',
+            '/entrega-de-llaves', // oculto: módulo a medio construir
         ] as $url) {
             $this->actingAs($this->admin)->get($url)->assertNotFound();
         }

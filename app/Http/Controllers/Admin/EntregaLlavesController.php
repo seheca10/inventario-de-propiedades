@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\EntregaLlaves;
 
 /**
- * PENDIENTE (módulo a medio construir): no existe forma de crear registros de
- * entrega de llaves y la vista llama a métodos de Inventario (getEstado,
- * propiedad) sobre EntregaLlaves, así que fallaría con el primer registro.
- * Se conserva solo el listado mientras se define el alcance del módulo.
+ * OCULTO desde 2026-11-04: sin ruta ni entrada en el menú. Módulo a medio
+ * construir: no existe forma de crear registros de entrega de llaves y la vista
+ * llama a métodos de Inventario (getEstado, propiedad) sobre EntregaLlaves, así
+ * que fallaría con el primer registro. Se conserva el código hasta definir el
+ * alcance; para reactivarlo hay que agregar la ruta y corregir la vista.
  */
 class EntregaLlavesController extends Controller
 {

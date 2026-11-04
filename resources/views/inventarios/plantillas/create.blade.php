@@ -1,10 +1,17 @@
 @extends('adminlte::page')
 
-@section('title', 'Diseñador de Plantillas')
+@section('title', $plantilla ? 'Editar plantilla: ' . $plantilla->nombre : 'Diseñador de plantillas')
 
 @section('content')
     <div class="px-3 py-3">
-        @livewire('template-builder')
+        @if ($plantilla)
+            <div class="alert alert-info small">
+                <i class="fas fa-info-circle mr-1"></i>
+                Los cambios aplican a los inventarios que se creen desde ahora. Los inventarios ya diligenciados conservan su estructura.
+            </div>
+        @endif
+
+        @livewire('template-builder', ['plantillaId' => $plantilla?->id])
     </div>
 @stop
 
@@ -15,7 +22,7 @@
 
 @section('js')
   @livewireScripts
-     <!-- SortableJS para Drag and Drop -->
+    <!-- SortableJS para Drag and Drop -->
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 
     <!-- Alpine.js v3 -->

@@ -344,11 +344,7 @@ return [
                     'url' => 'inventory-templates',
                     'can' => 'templates.manage',
                 ],
-
-                [
-                    'text' => 'Entrega de llaves',
-                    'url' => 'entrega-de-llaves',
-                ],
+                // "Entrega de llaves" oculto: módulo a medio construir (ver EntregaLlavesController).
             ],
         ],
 

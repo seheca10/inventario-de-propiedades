@@ -3,7 +3,6 @@
 use App\Http\Controllers\Admin\CondominioController;
 use App\Http\Controllers\Admin\ContractorController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\EntregaLlavesController;
 use App\Http\Controllers\Admin\FirmaInventarioController;
 use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\ObservacionAdicionalController;
@@ -92,7 +91,6 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
     Route::middleware('can:inventories.list')->group(function () {
         Route::get('inventarios', [InventarioController::class, 'index'])->name('inventarios.index');
         Route::get('observaciones-inventarios', [ObservacionAdicionalController::class, 'index'])->name('observaciones-inventarios.index');
-        Route::get('entrega-de-llaves', [EntregaLlavesController::class, 'index'])->name('entrega-de-llaves.index');
         Route::get('show/observation/inventory/{inventario}', [InventarioController::class, 'verObservaciones'])->name('ver-observacion');
         Route::get('view-signed-document/{inventario}', [FirmaInventarioController::class, 'viewSignedDocument'])->name('view-document');
         Route::get('download-signed-document/{inventario}', [FirmaInventarioController::class, 'exportToPdf'])->name('download-document');
@@ -102,6 +100,7 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
     Route::middleware('can:templates.manage')->group(function () {
         Route::get('inventory-templates', [InventarioController::class, 'manageTemplates'])->name('inventory-templates.index');
         Route::get('inventory-templates/create', [InventarioController::class, 'createTemplate'])->name('inventory-templates.create');
+        Route::get('inventory-templates/{template}/edit', [InventarioController::class, 'editTemplate'])->name('inventory-templates.edit');
     });
 
     // =====================================================================
