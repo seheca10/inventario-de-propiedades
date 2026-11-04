@@ -3,175 +3,169 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Mail\GenerateTicketQuote;
-use Illuminate\Http\Request;
 use App\Models\Contractor;
 use App\Models\PqrsTicket;
-use App\Models\PqrstLog;
-use App\Models\TicketAssignment;
-use App\Models\TicketQuote;
+use App\Models\SystemSetting;
 use App\Services\PqrsService;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Http\Request;
 
 class ContractorController extends Controller
 {
+    public function __construct(private PqrsService $pqrs)
+    {
+    }
+
+    // =========================================================================
+    // Gestión de contratistas (operador, permiso contractors.manage)
+    // =========================================================================
+
     public function index()
     {
         $contractors = Contractor::all();
+
         return view('admin.contractors.index', compact('contractors'));
     }
 
     public function store(Request $request)
     {
         $validatedData = $request->validate([
-            'name'  => 'required|string|max:255',
+            'name' => 'required|string|max:255',
             'email' => 'required|email|unique:contractors,email',
             'phone' => 'nullable|string|max:20',
         ]);
 
         Contractor::create($validatedData);
 
-        return redirect()->route('contractos.index')->with('success', 'Contractor created successfully.');
+        return redirect()->route('contractors.index')->with('success', 'Contratista creado correctamente.');
     }
 
     public function update(Request $request, Contractor $contractor)
     {
         $validatedData = $request->validate([
-            'name'  => 'required|string|max:255',
+            'name' => 'required|string|max:255',
             'email' => 'required|email|unique:contractors,email,' . $contractor->id,
             'phone' => 'nullable|string|max:20',
         ]);
 
         $contractor->update($validatedData);
 
-        return redirect()->route('contractos.index')->with('success', 'Contractor updated successfully.');
+        return redirect()->route('contractors.index')->with('success', 'Contratista actualizado correctamente.');
     }
 
     public function destroy(Contractor $contractor)
     {
         $contractor->delete();
-        return redirect()->route('contractos.index')->with('success', 'Contractor deleted successfully.');
+
+        return redirect()->route('contractors.index')->with('success', 'Contratista eliminado correctamente.');
     }
 
-    public function admin()
+    /**
+     * Información del contratista y sus trabajos, vista por el operador.
+     */
+    public function show(Contractor $contractor)
+    {
+        $contractor->load(['user', 'ticketAssignments', 'assignedTickets', 'reports']);
+
+        return view('admin.contractors.show-info-contractor', compact('contractor'));
+    }
+
+    // =========================================================================
+    // Panel del contratista (permiso contractor.admin). Cada acción sobre un
+    // ticket exige ser su contratista vigente (PqrsTicketPolicy::work).
+    // =========================================================================
+
+    public function admin(Request $request)
     {
         $contractor = Contractor::with([
-            'ticketAssignments' => fn($q) => $q->orderBy('created_at', 'desc'),
+            'ticketAssignments' => fn ($query) => $query->orderBy('created_at', 'desc'),
             'ticketAssignments.ticket.assignments',
             'ticketAssignments.ticket.quotes',
             'ticketAssignments.ticket.owner',
         ])
-        ->where('user_id', auth()->id())
-        ->firstOrFail();
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
 
         return view('admin.contractors.home-contractor', compact('contractor'));
     }
 
-    /**
-     * PROBLEMA 3: acceptAssignment() recibe $contractor por route model binding,
-     * pero la ruta solo tiene {ticket} como parámetro — $contractor siempre
-     * será un modelo vacío o causará un error de binding.
-     *
-     * Además, PqrsService::acceptAssignment() ahora requiere $userId como
-     * tercer parámetro (corrección aplicada en la sesión anterior).
-     *
-     * SOLUCIÓN: Obtener el $contractor desde el usuario autenticado,
-     * igual que en admin(), y pasar auth()->id() explícitamente.
-     */
-    public function acceptAssignment(PqrsTicket $ticket, PqrsService $pqrsService)
+    public function acceptAssignment(Request $request, PqrsTicket $ticket)
     {
         $this->authorize('work', $ticket);
 
-        $contractor = Contractor::where('user_id', auth()->id())->firstOrFail();
+        $this->pqrs->accept($ticket, $request->user());
 
-        $pqrsService->acceptAssignment($ticket, $contractor, auth()->id());
-
-        return redirect()->route('contractors.admin')->with('success', 'Ha aceptado el ticket.');
+        return redirect()->route('contractors.admin')->with('success', 'Aceptaste el ticket. El operador agendará la visita de diagnóstico.');
     }
 
-    /**
-     * PROBLEMA 4: generateQuote() pasaba auth()->user() completo como tercer argumento,
-     * pero PqrsService::generateQuote() espera (int $userId, int $contractorId)
-     * según la corrección aplicada en la sesión anterior.
-     */
-    public function generateQuote(Request $request, $id, PqrsService $pqrsService)
+    public function generateQuote(Request $request, PqrsTicket $ticket)
     {
-        $ticket     = PqrsTicket::findOrFail($id);
         $this->authorize('work', $ticket);
-
-        $contractor = Contractor::where('user_id', auth()->id())->firstOrFail();
 
         $data = $request->validate([
-            'labor_cost'    => 'required|numeric|min:0',
+            'labor_cost' => 'required|numeric|min:0',
             'material_cost' => 'required|numeric|min:0',
-            'administrative_cost' => 'required|numeric|min:0',
-            'total_amount'  => 'required|numeric|min:0',
-            'description'   => 'required|string',
-            'pdf_path'      => 'nullable|file|mimes:pdf,jpg,png|max:2048',
+            'description' => 'required|string',
+            'pdf_path' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:2048',
         ]);
 
-        $pqrsService->generateQuote($ticket, $data, auth()->id(), $contractor->id);
+        $this->pqrs->submitQuote($ticket, $request->user()->contractor, [
+            'labor_cost' => (float) $data['labor_cost'],
+            'material_cost' => (float) $data['material_cost'],
+            // La tarifa administrativa la fija la inmobiliaria, no el formulario.
+            'administrative_cost' => (float) SystemSetting::get('quote_administrative_fee', 0),
+            'description' => $data['description'],
+            'pdf' => $request->file('pdf_path'),
+        ], $request->user());
 
-        return view('admin.contractors.home-contractor')->with('success', 'Cotización generada exitosamente.');
+        return redirect()->route('contractors.admin')->with('success', 'Cotización enviada al propietario para su aprobación.');
     }
 
-    //Iniciar el trabajo de reparación
-    public function startWork($id)
-    {
-        //Actualizar estado del ticket
-        $ticket = PqrsTicket::findOrFail($id);
-        $this->authorize('work', $ticket);
-
-        //Actualizar estado del ticket
-        $ticket->update([
-            'status' => 'in_progress'
-        ]);
-
-        return redirect()->route('contractors.admin')->with('success', 'Cuando finalices el trabajo puedes cerrar el caso.');
-
-    }
-
-    public function finishTicket(PqrsTicket $ticket, Request $request, PqrsService $pqrsService)
+    public function startWork(Request $request, PqrsTicket $ticket)
     {
         $this->authorize('work', $ticket);
 
-        $ticket->update(['status' => 'finished']);
+        $this->pqrs->startWork($ticket, $request->user());
 
-        // Subir fotos si las hay
-        if ($request->hasFile('photos')) {
-            foreach ($request->file('photos') as $photo) {
-                $ticket->attachments()->create([
-                    'file_path'     => $photo->store('tickets/evidence', 'public'),
-                    'original_name' => $photo->getClientOriginalName(),
-                    'file_type'     => $photo->getMimeType(),
-                    'uploaded_by'   => auth()->user()->name,
-                ]);
-            }
-        }
-
-        PqrstLog::create([
-            'ticket_id'   => $ticket->id,
-            'user_id'     => auth()->id(),
-            'event_type'  => 'ticket_finished',
-            'description' => 'Contratista confirmó la finalización del trabajo.',
-            'old_values'  => [],
-            'new_values'  => ['status' => 'finished'],
-            'metadata'    => [],
-            'source'      => "user:" . auth()->id(),
-            'ip_address'  => request()->ip(),
-            'user_agent'  => request()->userAgent(),
-        ]);
-
-        return redirect()->route('contractors.admin')
-            ->with('success', 'Trabajo finalizado correctamente.');
+        return redirect()->route('contractors.admin')->with('success', 'Trabajo iniciado. Al terminar, registra el reporte con evidencias.');
     }
 
-    // Ver la informacion del contratista asi como la info de sus trabajos asignados
-    public function show(Contractor $contractor){
+    /**
+     * Formulario para reportar la visita confirmada (diagnóstico o trabajo).
+     */
+    public function reportVisitForm(PqrsTicket $ticket)
+    {
+        $this->authorize('work', $ticket);
 
-        $contractor->load(['user', 'ticketAssignments', 'assignedTickets', 'reports']);
+        return view('admin.contractors.register-schedule', [
+            'ticket' => $ticket,
+            'contractor' => auth()->user()->contractor,
+            'schedule' => $ticket->schedules()->whereNotNull('confirmed_at')->latest('confirmed_at')->first(),
+        ]);
+    }
 
-        return view('admin.contractors.show-info-contractor', compact('contractor'));
+    public function reportVisit(Request $request, PqrsTicket $ticket)
+    {
+        $this->authorize('work', $ticket);
 
+        $data = $request->validate([
+            'report' => 'required|string',
+            'firma_arrendador' => 'nullable|string',
+            'media' => 'nullable|array',
+            'media.*' => 'file|mimes:jpg,jpeg,png,mp4,mov,avi|max:20480',
+        ]);
+
+        $ticket = $this->pqrs->reportVisit(
+            $ticket,
+            $data['report'],
+            $data['firma_arrendador'] ?? null,
+            $request->file('media', []),
+            $request->user()
+        );
+
+        $message = $ticket->status === 'finished'
+            ? 'Trabajo finalizado y reportado. El operador cerrará el ticket.'
+            : 'Diagnóstico registrado. Ya puedes cargar la cotización.';
+
+        return redirect()->route('contractors.admin')->with('success', $message);
     }
 }

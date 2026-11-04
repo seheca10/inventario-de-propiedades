@@ -1,16 +1,18 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant->name ?? 'Usuario' }}
+# Hola, {{ $ticket->contact_name ?? 'Usuario' }}
 
-Hemos recibido tu solicitud de **PQRS** con el número **{{ $ticket->ticket_number }}**.
+Hemos recibido tu solicitud de **PQRS** con el radicado **{{ $ticket->ticket_number }}**.
 
-Nuestro equipo está revisando tu caso. En un plazo no mayor a **48 horas hábiles**, nos pondremos en contacto contigo para brindarte una solución definitiva.
-<br>
-Este mensaje ha sido generado automáticamente por el sistema, por favor no respondas a este correo.
+Nuestro equipo está revisando tu caso. En un plazo no mayor a **48 horas hábiles** nos pondremos en contacto contigo.
 
-@component('mail::button', ['url' => config('app.url') . '/pqrs/' . $ticket->id])
+Desde el siguiente enlace puedes consultar el estado de tu solicitud y, cuando corresponda, elegir la fecha de la visita técnica. **Guárdalo**: es personal.
+
+@component('mail::button', ['url' => $ticket->public_url])
 Ver estado de mi solicitud
 @endcomponent
 
+Este mensaje fue generado automáticamente, por favor no respondas a este correo.
+
 Gracias,<br>
-Cartagena Norte Inmobiliaria
+{{ config('pqrs.agency_name') }}
 @endcomponent

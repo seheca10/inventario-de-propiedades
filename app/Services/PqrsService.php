@@ -2,329 +2,474 @@
 
 namespace App\Services;
 
+use App\Exceptions\InvalidPqrsTransition;
+use App\Mail\AssignmentPqrsTicket;
 use App\Mail\GenerateTicketQuote;
 use App\Mail\PqrsTicketCreated;
-use App\Services\CalendarService;
+use App\Mail\QuoteReadyForOwner;
+use App\Models\Apartment;
 use App\Models\Contractor;
 use App\Models\PqrsTicket;
 use App\Models\PqrstLog;
-use App\Models\TicketAssignment;
-use App\Models\TicketQuote;
-use App\Models\TicketSchedule;
 use App\Models\Tenant;
-use App\Models\Apartment;
-use App\Models\Owner;
-use App\Modelss\APartmentTenant;
+use App\Models\TicketAssignment;
+use App\Models\TicketAttachment;
+use App\Models\TicketClosure;
+use App\Models\TicketQuote;
+use App\Models\TicketRating;
+use App\Models\TicketSchedule;
+use App\Models\User;
+use App\Models\VisitScheuldeReport;
+use App\Services\Pqrs\PqrsWorkflow;
+use Illuminate\Contracts\Mail\Mailable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
+/**
+ * Casos de uso del módulo PQRS. Cada operación prepara sus datos y delega el
+ * cambio de estado en PqrsWorkflow (que valida el orden y registra la bitácora).
+ *
+ * Las notificaciones por correo se envían después de confirmar el paso y su
+ * falla no lo revierte: se reporta en el log y el operador sigue teniendo el
+ * botón de WhatsApp para avisar.
+ */
 class PqrsService
 {
-    
-    public function create($validatedData, $source = 'admin', $userId = null)
+    public function __construct(private PqrsWorkflow $workflow)
     {
-        return DB::transaction(function () use ($validatedData, $source, $userId) {
+    }
 
-            // 1. Buscar al arrendatario por su documento
-            $tenant = Tenant::where(
-                'document_number',
-                trim($validatedData['tenant_document_number'])
-            )->first();
+    // =========================================================================
+    // Creación
+    // =========================================================================
 
-            // 2. Si no existe, registrar sus datos
-            if (!$tenant) {
-                $tenant = Tenant::create([
-                    'document_number' => trim(
-                        $validatedData['tenant_document_number']
-                    ),
-                    'document_type' => $validatedData['tenant_document_type']
-                        ?? 'cedula',
-                    'name' => $validatedData['tenant_name'],
-                    'email' => $validatedData['tenant_email'],
-                    'phone' => $validatedData['tenant_phone'],
-                ]);
-            }
+    /**
+     * Radicación pública del arrendatario. Nunca escribe en `tenants` ni revela
+     * datos guardados: si la cédula corresponde a un arrendatario activo de ese
+     * apartamento se vincula; si no, queda con los datos digitados para que el
+     * operador verifique al validar.
+     *
+     * @param  array{condominio_id:int, reported_block:string, reported_unit:string,
+     *               reporter_name:string, reporter_document:string, reporter_email:string,
+     *               reporter_phone:string, category:string, issue_type:string, description?:string}  $data
+     */
+    public function createFromTenant(array $data): PqrsTicket
+    {
+        $ticket = DB::transaction(function () use ($data) {
+            $apartment = $this->findApartment($data['condominio_id'], $data['reported_block'], $data['reported_unit']);
+            $tenant = $apartment ? $this->findActiveTenant($apartment, $data['reporter_document']) : null;
 
-            // 3. Obtener el apartamento existente seleccionado
-            $apartment = Apartment::with(['owner', 'condominio'])
-                ->whereKey($validatedData['apartment_id'])
-                ->where('owner_id', $validatedData['owner_id'])
-                ->firstOrFail();
-
-            // 4. Comprobar que el apartamento tenga propietario
-            $owner = $apartment->owner;
-
-            if (!$owner) {
-                throw new \RuntimeException(
-                    'El apartamento seleccionado no tiene propietario asociado.'
-                );
-            }
-
-            // 5. Comprobar la relación activa del arrendatario
-            // Si ya existe, no duplicarla.
-            $hasActiveRelation = $tenant->apartments()
-                ->where('apartments.id', $apartment->id)
-                ->wherePivot('active', true)
-                ->exists();
-
-            if (!$hasActiveRelation) {
-                $tenant->apartments()->attach($apartment->id, [
-                    'active' => true,
-                ]);
-            }
-
-            // 6. Crear el ticket con los datos de la propiedad existente
             $ticket = PqrsTicket::create([
-                'ticket_number' => 'TEMP',
-                'contract_number' => $validatedData['contract_number'] ?? null,
-                'tenant_id' => $tenant->id,
-                'tenant_name' => $tenant->name,
-                'tenant_email' => $tenant->email,
-                'tenant_phone' => $tenant->phone,
-                'apartment_id' => $apartment->id,
-                'owner_id' => $owner->id,
-                'category' => $validatedData['category'] ?? 'General',
-                'issue_type' => $validatedData['issue_type'],
-                'description' => $validatedData['description'] ?? '',
-                'status' => 'created',
-                'priority' => $validatedData['priority'] ?? 'medium',
+                'source' => PqrsTicket::SOURCE_TENANT,
+                'category' => $data['category'],
+                'issue_type' => $data['issue_type'],
+                'description' => $data['description'] ?? null,
+                'priority' => config('pqrs.default_priority', 'medium'),
+                'reporter_name' => $data['reporter_name'],
+                'reporter_document' => trim($data['reporter_document']),
+                'reporter_email' => $data['reporter_email'],
+                'reporter_phone' => $data['reporter_phone'],
+                'condominio_id' => $data['condominio_id'],
+                'reported_block' => $data['reported_block'],
+                'reported_unit' => $data['reported_unit'],
+                'apartment_id' => $apartment?->id,
+                'owner_id' => $apartment?->owner_id,
+                'tenant_id' => $tenant?->id,
             ]);
 
-            // 7. Enviar notificación
-            Mail::to($ticket->tenant_email)
-                ->send(new PqrsTicketCreated($ticket));
+            $this->logCreation($ticket, null, $tenant
+                ? 'Radicado por el arrendatario (identidad coincide con el apartamento).'
+                : 'Radicado por el arrendatario (pendiente verificar identidad y apartamento).');
 
             return $ticket;
         });
-    }
 
-    public function canQuote(PqrsTicket $ticket): bool
-    {
-        return $ticket->is_accepted_by_contractor
-            && !$ticket->approved_quote
-            && !$ticket->pending_quote;
+        $this->notify($ticket->contact_email, new PqrsTicketCreated($ticket));
+
+        return $ticket;
     }
 
     /**
-     * CAMBIO: Se corrigió el doble update() que existía antes.
-     * Antes había dos llamadas seguidas a $ticket->update():
-     *   1. $ticket->update(['pending_quote' => true])   ← columna inexistente, era un accessor
-     *   2. $ticket->update(['status' => 'quoted', ...]) ← pisaba al anterior
-     * Ahora hay un único update() con todos los campos necesarios.
+     * Radicación desde el dashboard. El operador ya identificó arrendatario y
+     * apartamento, así que el ticket nace validado.
      *
-     * CAMBIO: Se eliminó el acoplamiento con auth() para $user.
-     * Antes el método usaba auth()->user() directamente mezclado con el $user recibido.
-     * Ahora recibe $userId y $contractorId explícitamente desde el Controller.
-     *
-     * @param PqrsTicket $ticket
-     * @param array      $data
-     * @param int        $userId        ID del usuario autenticado (viene del Controller)
-     * @param int        $contractorId  ID del contratista (viene del Controller)
+     * @param  array{tenant_id:int, apartment_id:int, category:string, issue_type:string,
+     *               priority:string, description?:string, contract_number?:string}  $data
      */
-    public function generateQuote(PqrsTicket $ticket, array $data, int $userId, int $contractorId): TicketQuote
+    public function createFromStaff(array $data, User $user): PqrsTicket
     {
-        if (!$this->canQuote($ticket)) {
-            throw new \Exception('No se puede generar una cotización para este ticket.');
-        }
+        $ticket = DB::transaction(function () use ($data, $user) {
+            $apartment = Apartment::findOrFail($data['apartment_id']);
+            $tenant = Tenant::findOrFail($data['tenant_id']);
 
-        // Lógica para crear la cotización
-        $quote = TicketQuote::create([
-            'ticket_id'     => $ticket->id,
-            'contractor_id' => $contractorId,
-            'labor_cost'    => $data['labor_cost'],
-            'material_cost' => $data['material_cost'],
-            'administrative_cost' => $data['administrative_cost'],
-            'total_amount'  => $data['total_amount'],
-            'description'   => $data['description'],
-            'pdf_path'      => isset($data['pdf_path']) ? $data['pdf_path']->store('quotes') : null,
-        ]);
+            $this->ensureTenantLivesIn($tenant, $apartment);
 
-        // Guardar el PDF en disco si existe (lógica original preservada)
-        $path = null;
-        if (isset($data['pdf_path'])) {
-            $path = $data['pdf_path']->store('quotes', 'public');
-        }
-
-        /**
-         * CAMBIO: Un único update() en vez de dos.
-         * Se eliminó: $ticket->update(['pending_quote' => true])
-         * porque 'pending_quote' es un accessor del modelo, no una columna de BD.
-         * El estado 'quoted' ya comunica implícitamente que hay una cotización pendiente.
-         */
-        $ticket->update([
-            'status'        => 'quoted',
-            'quote_amount'  => $data['total_amount'],
-            'quote_details' => $data['description'],
-        ]);
-
-        // Actualizar estado en TicketAssignment
-        TicketAssignment::where('ticket_id', $ticket->id)
-            ->where('contractor_id', $contractorId)
-            ->update([
-                'status' => 'quoted',
-                'notes'  => 'Contratista generó una cotización.',
+            $ticket = PqrsTicket::create([
+                'source' => PqrsTicket::SOURCE_STAFF,
+                'created_by' => $user->id,
+                'category' => $data['category'],
+                'issue_type' => $data['issue_type'],
+                'description' => $data['description'] ?? null,
+                'priority' => $data['priority'],
+                'contract_number' => $data['contract_number'] ?? null,
+                'tenant_id' => $tenant->id,
+                'apartment_id' => $apartment->id,
+                'owner_id' => $apartment->owner_id,
+                'condominio_id' => $apartment->condominio_id,
+                'reporter_name' => $tenant->name,
+                'reporter_document' => $tenant->document_number,
+                'reporter_email' => $tenant->email,
+                'reporter_phone' => $tenant->phone,
             ]);
 
-        // Crear log del ticket
-        PqrstLog::create([
-            'ticket_id'   => $ticket->id,
-            'user_id'     => $userId,
-            'event_type'  => 'ticket_quoted',
-            'description' => 'Contratista generó una cotización para el ticket.',
-            'old_values'  => [],
-            'new_values'  => ['quote_amount' => $data['total_amount']],
-            'metadata'    => [],
-            'source'      => "user:{$userId}",
-            'ip_address'  => request()->ip(),
-            'user_agent'  => request()->userAgent(),
-        ]);
+            $this->logCreation($ticket, $user, 'Radicado por el operador desde el dashboard.');
 
-        // Enviar mail con la cotización al usuario
-        Mail::to($ticket->tenant_email)->send(new GenerateTicketQuote($ticket, $quote));
+            return $this->workflow->apply($ticket, 'validate', $user, ['origin' => 'staff_creation']);
+        });
+
+        $this->notify($ticket->contact_email, new PqrsTicketCreated($ticket));
+
+        return $ticket;
+    }
+
+    // =========================================================================
+    // Operador
+    // =========================================================================
+
+    /**
+     * El operador verifica el ticket: confirma arrendatario, apartamento y
+     * propietario, y define prioridad. Los datos maestros no se modifican aquí.
+     *
+     * @param  array{tenant_id:int, apartment_id:int, owner_id:int, priority:string,
+     *               description?:string|null, contract_number?:string|null}  $data
+     */
+    public function validate(PqrsTicket $ticket, array $data, User $user): PqrsTicket
+    {
+        return $this->workflow->apply($ticket, 'validate', $user, $data, function (PqrsTicket $ticket) use ($data) {
+            $apartment = Apartment::findOrFail($data['apartment_id']);
+            $tenant = Tenant::findOrFail($data['tenant_id']);
+
+            $this->ensureTenantLivesIn($tenant, $apartment);
+
+            $ticket->fill([
+                'tenant_id' => $tenant->id,
+                'apartment_id' => $apartment->id,
+                'owner_id' => $data['owner_id'],
+                'condominio_id' => $apartment->condominio_id,
+                'priority' => $data['priority'],
+                'description' => $data['description'] ?? $ticket->description,
+                'contract_number' => $data['contract_number'] ?? $ticket->contract_number,
+            ]);
+        });
+    }
+
+    public function assign(PqrsTicket $ticket, Contractor $contractor, User $user): PqrsTicket
+    {
+        $ticket = $this->workflow->apply($ticket, 'assign', $user, ['contractor_id' => $contractor->id], function (PqrsTicket $ticket) use ($contractor) {
+            // Una reasignación deja constancia de que la asignación anterior quedó sin efecto.
+            $ticket->currentAssignment?->update(['status' => 'reassigned']);
+
+            TicketAssignment::create([
+                'ticket_id' => $ticket->id,
+                'contractor_id' => $contractor->id,
+                'assigned_at' => now(),
+                'status' => 'assigned',
+                'notes' => 'Ticket asignado al contratista.',
+            ]);
+        });
+
+        $this->notify($ticket->contact_email, new AssignmentPqrsTicket($ticket, $contractor));
+
+        return $ticket;
+    }
+
+    /**
+     * Propone 3 fechas para la visita de diagnóstico ('diagnostic') o el trabajo ('work').
+     * Reemplaza las opciones anteriores que el arrendatario no alcanzó a elegir.
+     *
+     * @param  array<int, string>  $dates
+     */
+    public function proposeDates(PqrsTicket $ticket, string $type, array $dates, User $user): PqrsTicket
+    {
+        $transition = $type === 'work' ? 'propose_work' : 'propose_visit';
+
+        return $this->workflow->apply($ticket, $transition, $user, ['type' => $type, 'options' => $dates], function (PqrsTicket $ticket) use ($type, $dates) {
+            $ticket->schedules()->where('type', $type)->whereNull('confirmed_at')->delete();
+
+            foreach ($dates as $date) {
+                TicketSchedule::create([
+                    'ticket_id' => $ticket->id,
+                    'type' => $type,
+                    'scheduled_at' => $date,
+                ]);
+            }
+        });
+    }
+
+    public function requestRequote(PqrsTicket $ticket, User $user): PqrsTicket
+    {
+        return $this->workflow->apply($ticket, 'request_requote', $user);
+    }
+
+    /**
+     * @param  array{rating:int, final_cost:float, comment?:string|null, summary?:string|null}  $data
+     */
+    public function close(PqrsTicket $ticket, array $data, User $user): PqrsTicket
+    {
+        return $this->workflow->apply($ticket, 'close', $user, $data, function (PqrsTicket $ticket) use ($data) {
+            TicketRating::create([
+                'ticket_id' => $ticket->id,
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+            ]);
+
+            TicketClosure::create([
+                'ticket_id' => $ticket->id,
+                'final_cost' => $data['final_cost'],
+                'summary' => $data['summary'] ?? null,
+            ]);
+        });
+    }
+
+    public function cancel(PqrsTicket $ticket, string $reason, User $user): PqrsTicket
+    {
+        return $this->workflow->apply($ticket, 'cancel', $user, ['reason' => $reason], function (PqrsTicket $ticket) use ($reason) {
+            $ticket->cancellation_reason = $reason;
+        });
+    }
+
+    // =========================================================================
+    // Contratista
+    // =========================================================================
+
+    public function accept(PqrsTicket $ticket, User $user): PqrsTicket
+    {
+        return $this->workflow->apply($ticket, 'accept', $user, [], function (PqrsTicket $ticket) {
+            $ticket->currentAssignment->update(['status' => 'accepted', 'notes' => 'Contratista aceptó el ticket.']);
+        });
+    }
+
+    /**
+     * Reporte de la visita confirmada: si es de diagnóstico registra el
+     * diagnóstico; si es de trabajo, finaliza el trabajo.
+     *
+     * @param  array<int, UploadedFile>  $media
+     */
+    public function reportVisit(PqrsTicket $ticket, string $report, ?string $signatureBase64, array $media, User $user): PqrsTicket
+    {
+        $type = $ticket->status === PqrsWorkflow::IN_PROGRESS ? 'work' : 'diagnostic';
+        $transition = $type === 'work' ? 'finish_work' : 'report_diagnosis';
+
+        return $this->workflow->apply($ticket, $transition, $user, ['visit_type' => $type], function (PqrsTicket $ticket) use ($type, $report, $signatureBase64, $media, $user) {
+            $schedule = $ticket->schedules()->where('type', $type)->whereNotNull('confirmed_at')->latest('confirmed_at')->first();
+
+            if ($schedule === null) {
+                throw new InvalidPqrsTransition('No hay una visita confirmada para reportar.');
+            }
+
+            VisitScheuldeReport::create([
+                'schedule_id' => $schedule->id,
+                'report' => $report,
+                'reported_by' => $user->name,
+                'signed_by' => $this->storeSignature($signatureBase64, $schedule->id),
+            ]);
+
+            $this->storeAttachments($ticket, $media, $user);
+        });
+    }
+
+    /**
+     * @param  array{labor_cost:float, material_cost:float, administrative_cost:float,
+     *               description:string, pdf?:UploadedFile|null}  $data
+     */
+    public function submitQuote(PqrsTicket $ticket, Contractor $contractor, array $data, User $user): TicketQuote
+    {
+        $quote = null;
+
+        // El total se calcula en el servidor; no se confía en el que envía el formulario.
+        $total = round($data['labor_cost'] + $data['material_cost'] + $data['administrative_cost'], 2);
+
+        $ticket = $this->workflow->apply($ticket, 'submit_quote', $user, ['total_amount' => $total], function (PqrsTicket $ticket) use ($contractor, $data, $total, &$quote) {
+            // Una cotización nueva reemplaza cualquier pendiente anterior (caso recotización).
+            $ticket->quotes()->where('status', 'pending')->update(['status' => 'superseded']);
+
+            $quote = TicketQuote::create([
+                'ticket_id' => $ticket->id,
+                'contractor_id' => $contractor->id,
+                'labor_cost' => $data['labor_cost'],
+                'material_cost' => $data['material_cost'],
+                'administrative_cost' => $data['administrative_cost'],
+                'total_amount' => $total,
+                'description' => $data['description'],
+                'pdf_path' => isset($data['pdf']) ? $data['pdf']->store('quotes', 'public') : null,
+            ]);
+
+            $ticket->currentAssignment?->update(['status' => 'quoted']);
+        });
 
         $ticket->loadMissing('owner');
- 
-        if ($ticket->owner) {
-            // Email al propietario con botones Aprobar / Rechazar
-            Mail::to($ticket->owner->email)
-                ->send(new \App\Mail\QuoteReadyForOwner($ticket, $quote));
-        }
+        $this->notify($ticket->owner?->email, new QuoteReadyForOwner($ticket, $quote));
+        $this->notify($ticket->contact_email, new GenerateTicketQuote($ticket, $quote));
 
         return $quote;
     }
 
-    /**
-     * CAMBIO: Se corrigió la relación inexistente $ticket->assignment (singular).
-     * El modelo PqrsTicket define:
-     *   - assignments()       → HasMany (historial completo)
-     *   - currentAssignment() → HasOne  (la más reciente)
-     * No existe ->assignment en singular. Usar ->currentAssignment causa un error en runtime.
-     *
-     * CAMBIO: Se eliminó auth() del service. El $contractor ya viene desde el Controller.
-     * Ahora se recibe $userId explícitamente en vez de usar auth()->id() internamente.
-     *
-     * @param PqrsTicket $ticket
-     * @param Contractor $contractor
-     * @param int        $userId  ID del usuario autenticado (viene del Controller)
-     */
-    public function acceptAssignment(PqrsTicket $ticket, Contractor $contractor, int $userId): bool
+    public function startWork(PqrsTicket $ticket, User $user): PqrsTicket
     {
-        $ticket->currentAssignment->update(['status' => 'in_progress']);
-
-        $ticket->update(['status' => 'assigned']);
-
-        // Actualizar estado en TicketAssignment
-        TicketAssignment::where('ticket_id', $ticket->id)
-            ->where('contractor_id', $contractor->id)
-            ->update([
-                'status' => 'in_progress',
-                'notes'  => 'Contratista aceptó el ticket.',
-            ]);
-
-        // Crear log del ticket
-        PqrstLog::create([
-            'ticket_id'   => $ticket->id,
-            'user_id'     => $userId,
-            'event_type'  => 'ticket_accepted',
-            'description' => 'Ticket aceptado por el contratista.',
-            'old_values'  => [],
-            'new_values'  => ['contractor_id' => $contractor->id],
-            'metadata'    => [],
-            'source'      => "user:{$userId}",
-            'ip_address'  => request()->ip(),
-            'user_agent'  => request()->userAgent(),
-        ]);
-
-        return true;
+        return $this->workflow->apply($ticket, 'start_work', $user);
     }
 
-    /* public function scheduleVisit(PqrsTicket $ticket, array $validatedData)
+    // =========================================================================
+    // Arrendatario y propietario (páginas públicas con token)
+    // =========================================================================
+
+    /**
+     * El arrendatario elige una de las fechas propuestas; con eso queda confirmada.
+     */
+    public function chooseDate(PqrsTicket $ticket, int $scheduleId): PqrsTicket
     {
-        $options = [
-            'option_1' => $validatedData['option_1'],
-            'option_2' => $validatedData['option_2'],
-            'option_3' => $validatedData['option_3'],
-        ];
+        $type = $ticket->status === PqrsWorkflow::WORK_SCHEDULED ? 'work' : 'diagnostic';
+        $transition = $type === 'work' ? 'choose_work' : 'choose_visit';
 
-        $schedule = TicketSchedule::where('ticket_id', $ticket->id);
+        return $this->workflow->apply($ticket, $transition, null, ['schedule_id' => $scheduleId], function (PqrsTicket $ticket) use ($scheduleId, $type) {
+            // La opción debe pertenecer a ESTE ticket y a la fase actual.
+            $schedule = $ticket->schedules()
+                ->whereKey($scheduleId)
+                ->where('type', $type)
+                ->whereNull('confirmed_at')
+                ->first();
 
-        $newStatus = $schedule->type === 'work' ? 'work_scheduled' : 'visit_scheduled';
+            if ($schedule === null) {
+                throw new InvalidPqrsTransition('La fecha elegida ya no está disponible. Recarga la página.');
+            }
 
-        //Actualizar estado del ticket
-        $ticket->update([
-            'status' => $newStatus
-        ]);
+            $schedule->update(['confirmed_at' => now()]);
+        });
+    }
 
-        foreach ($options as $option) {
-            TicketSchedule::create([
-                'ticket_id' => $ticket->id,
-                'type' => $validatedData['type'],
-                'scheduled_at' => $option,
-            ]);
-        }
-
-        //Crear log ticket
-         PqrstLog::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => auth()->id(),
-            'event_type' => 'visit_scheduled',
-            'description' => 'El operador envio propuesta de una visita técnica.',
-            'old_values' => [],
-            'new_values' => ['option_1' => $validatedData['option_1'], 'option_2' => $validatedData['option_2'], 'option_3' => $validatedData['option_3']],
-            'metadata' => [],
-            'source' => 'admin',
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
-        ]);
-
-        return true;
-    } */
-
-    public function scheduleVisit(PqrsTicket $ticket, array $validatedData)
+    public function approveQuote(TicketQuote $quote): PqrsTicket
     {
-        $options = [
-            $validatedData['option_1'],
-            $validatedData['option_2'],
-            $validatedData['option_3'],
-        ];
+        $this->ensureQuoteIsCurrent($quote);
 
-        $newStatus = $validatedData['type'] === 'work'
-            ? 'work_scheduled'
-            : 'visit_scheduled';
+        return $this->workflow->apply($quote->ticket, 'approve_quote', null, ['quote_id' => $quote->id], function () use ($quote) {
+            $quote->update(['status' => 'approved', 'approved_at' => now()]);
+        });
+    }
 
-        $ticket->update([
-            'status' => $newStatus
-        ]);
+    public function rejectQuote(TicketQuote $quote, ?string $reason): PqrsTicket
+    {
+        $this->ensureQuoteIsCurrent($quote);
 
-        foreach ($options as $option) {
-            $schedule = TicketSchedule::create([
-                'ticket_id' => $ticket->id,
-                'type' => $validatedData['type'],
-                'scheduled_at' => $option,
-            ]);
+        return $this->workflow->apply($quote->ticket, 'reject_quote', null, ['quote_id' => $quote->id, 'reason' => $reason], function () use ($quote, $reason) {
+            $quote->update(['status' => 'rejected', 'rejection_reason' => $reason ?: 'Sin motivo especificado.']);
+        });
+    }
 
-            // Generar enlaces de calendario para cada schedule creado
-            CalendarService::generateAllCalendarLinks($schedule);
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+
+    private function findApartment(int $condominioId, string $block, string $unit): ?Apartment
+    {
+        return Apartment::where('condominio_id', $condominioId)
+            ->whereRaw('LOWER(TRIM(bloque)) = ?', [mb_strtolower(trim($block))])
+            ->whereRaw('LOWER(TRIM(numero_apartamento)) = ?', [mb_strtolower(trim($unit))])
+            ->first();
+    }
+
+    private function findActiveTenant(Apartment $apartment, string $document): ?Tenant
+    {
+        return $apartment->tenants()
+            ->where('tenants.document_number', trim($document))
+            ->wherePivot('active', true)
+            ->first();
+    }
+
+    /**
+     * Vincula al arrendatario con el apartamento si aún no lo está (acción del operador).
+     */
+    private function ensureTenantLivesIn(Tenant $tenant, Apartment $apartment): void
+    {
+        $alreadyLinked = $apartment->tenants()
+            ->where('tenants.id', $tenant->id)
+            ->wherePivot('active', true)
+            ->exists();
+
+        if (! $alreadyLinked) {
+            $apartment->tenants()->attach($tenant->id, ['active' => true, 'started_at' => now()->toDateString()]);
         }
+    }
 
+    private function ensureQuoteIsCurrent(TicketQuote $quote): void
+    {
+        if ($quote->status !== 'pending') {
+            throw new InvalidPqrsTransition('Esta cotización ya fue procesada o fue reemplazada por una más reciente.');
+        }
+    }
+
+    private function logCreation(PqrsTicket $ticket, ?User $user, string $description): void
+    {
         PqrstLog::create([
             'ticket_id' => $ticket->id,
-            'user_id' => auth()->id(),
-            'event_type' => 'visit_scheduled',
-            'description' => 'El operador envío propuesta de una visita técnica.',
+            'user_id' => $user?->id,
+            'event_type' => 'created',
+            'description' => $description,
             'old_values' => [],
-            'new_values' => [
-                'option_1' => $validatedData['option_1'],
-                'option_2' => $validatedData['option_2'],
-                'option_3' => $validatedData['option_3']
-            ],
+            'new_values' => ['status' => PqrsWorkflow::CREATED, 'source' => $ticket->source],
             'metadata' => [],
-            'source' => 'admin',
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
+            'source' => $user ? PqrsWorkflow::ACTOR_OPERATOR : PqrsWorkflow::ACTOR_TENANT,
+            'ip_address' => request()?->ip(),
+            'user_agent' => request()?->userAgent(),
         ]);
+    }
 
-        return true;
+    private function storeSignature(?string $base64, int $scheduleId): ?string
+    {
+        if (! $base64) {
+            return null;
+        }
+
+        $data = base64_decode(str_contains($base64, ',') ? explode(',', $base64, 2)[1] : $base64, true);
+
+        if ($data === false || $data === '') {
+            return null;
+        }
+
+        $path = "signatures/signature_{$scheduleId}_" . now()->timestamp . '.png';
+        Storage::disk('public')->put($path, $data);
+
+        return $path;
+    }
+
+    /**
+     * @param  array<int, UploadedFile>  $files
+     */
+    private function storeAttachments(PqrsTicket $ticket, array $files, User $user): void
+    {
+        foreach ($files as $file) {
+            TicketAttachment::create([
+                'pqrs_ticket_id' => $ticket->id,
+                'original_name' => $file->getClientOriginalName(),
+                'file_path' => $file->store("tickets/{$ticket->id}/evidence", 'public'),
+                'file_type' => $file->getMimeType(),
+                'uploaded_by' => $user->name,
+            ]);
+        }
+    }
+
+    private function notify(?string $email, Mailable $mail): void
+    {
+        if (! $email) {
+            return;
+        }
+
+        try {
+            Mail::to($email)->send($mail);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

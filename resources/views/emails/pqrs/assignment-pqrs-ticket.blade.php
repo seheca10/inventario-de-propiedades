@@ -1,16 +1,16 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant->name ?? 'Usuario' }}
+# Hola, {{ $ticket->contact_name ?? 'Usuario' }}
 
-Tu solicitu de **PQRS** con el número **{{ $ticket->ticket_number }}** ha sido asignada a uno de nuestros contratistas. Su nombre es {{ $contractor->user->name }}.
+Tu solicitud **{{ $ticket->ticket_number }}** fue asignada al contratista **{{ $contractor->name }}**.
 
-En un plazo no mayor a **48 horas hábiles**, nos pondremos en contacto contigo para brindarte información sobre la cotizacion para llegar a una solución definitiva.
-<br><br>
-Este mensaje ha sido generado automáticamente por el sistema, por favor no respondas a este correo.
+Pronto te propondremos fechas para la visita de diagnóstico; podrás elegir la que mejor te convenga desde el enlace de seguimiento.
 
-@component('mail::button', ['url' => config('app.url') . '/pqrs/' . $ticket->id])
+@component('mail::button', ['url' => $ticket->public_url])
 Ver estado de mi solicitud
 @endcomponent
 
+Este mensaje fue generado automáticamente, por favor no respondas a este correo.
+
 Gracias,<br>
-Cartagena Norte Inmobiliaria
+{{ config('pqrs.agency_name') }}
 @endcomponent

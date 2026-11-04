@@ -13,7 +13,7 @@ class Handler extends ExceptionHandler
      * @var array<int, class-string<Throwable>>
      */
     protected $dontReport = [
-        //
+        InvalidPqrsTransition::class,
     ];
 
     /**
@@ -36,6 +36,16 @@ class Handler extends ExceptionHandler
     {
         $this->reportable(function (Throwable $e) {
             //
+        });
+
+        // Paso PQRS fuera de orden (doble clic, pestaña desactualizada, enlace viejo):
+        // no es un error del sistema, se informa al usuario y se vuelve atrás.
+        $this->renderable(function (InvalidPqrsTransition $e, $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 409);
+            }
+
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
         });
     }
 }

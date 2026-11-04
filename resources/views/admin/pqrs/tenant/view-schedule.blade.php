@@ -130,14 +130,8 @@
 
 <body>
 
-@php
-    $workSchedules = $schedules->where('type', 'work');
-    $hasWorkSchedules = $workSchedules->isNotEmpty();
-
-    $activeSchedules = $hasWorkSchedules ? $workSchedules : $schedules;
-
-    $confirmedSchedule = $activeSchedules->firstWhere('confirmed_at', '!=', null);
-@endphp
+{{-- Variables del controlador (PqrsPublicController::schedule):
+     $schedules = opciones vigentes por elegir, $canChoose, $confirmedSchedule, $calendarData --}}
 
 <div class="container py-5">
 
@@ -165,19 +159,11 @@
             <div class="card schedule-card">
                 <div class="card-body p-4 p-md-5">
 
-                    @if(session('success'))
-                        <div class="alert alert-success alert-dismissible fade show" role="alert">
-                            {{ session('success') }}
-
-                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
-                        </div>
-                    @endif
+                    @include('partials.flash-messages')
 
                     <div class="text-center mb-4">
 
-                        @if(!$confirmedSchedule)
+                        @if($canChoose)
 
                             <div class="text-primary mb-3">
                                 <i class="fas fa-calendar-alt fa-2x" style="color: #4f46e5;"></i>
@@ -198,7 +184,7 @@
                                 en cualquier momento durante la siguiente hora.
                             </div>
 
-                        @else
+                        @elseif($confirmedSchedule)
 
                             <div class="text-success mb-3">
                                 <i class="fas fa-check-circle fa-2x"></i>
@@ -212,20 +198,27 @@
                                 Esta cita ya se encuentra confirmada en nuestro sistema.
                             </p>
 
+                        @else
+
+                            <h5 class="font-weight-bold text-dark">No hay fechas por elegir</h5>
+                            <p class="text-muted small">
+                                Cuando la inmobiliaria proponga fechas para tu visita, podrás elegirlas aquí.
+                            </p>
+
                         @endif
 
                     </div>
 
                     <hr class="my-4">
 
-                    @if(!$confirmedSchedule)
+                    @if($canChoose)
 
-                        <form action="{{ route('tenant.schedule.confirm', $ticket->id) }}" method="POST">
+                        <form action="{{ route('pqrs.public.schedule.confirm', $ticket->public_token) }}" method="POST">
                             @csrf
 
                             <div class="form-group">
 
-                                @foreach ($activeSchedules->whereNull('confirmed_at') as $schedule)
+                                @foreach ($schedules as $schedule)
 
                                     @php
                                         $date = \Carbon\Carbon::parse($schedule->scheduled_at);
@@ -293,69 +286,7 @@
 
                         </form>
 
-                        <!-- Section: Add to Calendar -->
-                        <div class="mt-4 p-3 rounded-lg" style="background-color: #f8f9fa;">
-                            <h6 class="font-weight-bold text-primary small mb-3">
-                                <i class="fas fa-calendar mr-1"></i>
-                                Agregar a tu calendario
-                            </h6>
-                            
-                            @php
-                            $calendarData = json_decode(session('calendarData', '{}'), true) ?? [];
-                            $scheduleId = null;
-                            @endphp
-                            
-                            @foreach ($activeSchedules->whereNull('confirmed_at') as $schedule)
-                                @php
-                                    $scheduleId = $schedule->id;
-                                @endphp>
-                                
-                                @if(isset($calendarData[$scheduleId]))
-                                    <div class="calendar-links-row">
-                                        <div class="calendar-link-item">
-                                            <a 
-                                                href="{{ $calendarData[$scheduleId]['google'] }}" 
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
-                                                class="btn-sm calendar-btn google-btn"
-                                                title="Agregar a Google Calendar"
-                                            >
-                                                <i class="fab fa-google-calendar mr-1 text-primary"></i>
-                                                Google
-                                            </a>
-                                        </div>
-                                        <div class="calendar-link-item">
-                                            <a 
-                                                href="{{ $calendarData[$scheduleId]['outlook'] }}" 
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
-                                                class="btn-sm calendar-btn outlook-btn"
-                                                title="Agregar a Outlook Calendar"
-                                            >
-                                                <i class="fas fa-outlook text-info"></i>
-                                                Outlook
-                                            </a>
-                                        </div>
-                                        <div class="calendar-link-item">
-                                            <a 
-                                                href="data:text/calendar;charset=utf-8,{{ urlencode(substr($calendarData[$scheduleId]['apple'], 0, 200)) }}" 
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
-                                                class="btn-sm calendar-btn apple-btn"
-                                                title="Agendar en Apple Calendar (iCal)"
-                                            >
-                                                <i class="fas fa-calendar-check text-success"></i>
-                                                Apple
-                                            </a>
-                                        </div>
-                                    </div>
-                                @endif
-                            @endforeach
-                        </div>
-                        
-                        <!-- End Add to Calendar Section -->
-
-                    @else
+                    @elseif($confirmedSchedule)
 
                         @php
                             $date = \Carbon\Carbon::parse($confirmedSchedule->scheduled_at);
@@ -417,6 +348,32 @@
                             </div>
                         </div>
 
+                        @if(isset($calendarData[$confirmedSchedule->id]))
+                            @php $links = $calendarData[$confirmedSchedule->id]; @endphp
+                            <div class="mt-4 p-3 rounded-lg" style="background-color: #f8f9fa;">
+                                <h6 class="font-weight-bold text-primary small mb-3">
+                                    <i class="fas fa-calendar mr-1"></i> Agregar a tu calendario
+                                </h6>
+                                <div class="calendar-links-row">
+                                    <div class="calendar-link-item">
+                                        <a href="{{ $links['google'] }}" target="_blank" rel="noopener noreferrer" class="btn-sm calendar-btn google-btn">
+                                            <i class="fab fa-google mr-1 text-primary"></i> Google
+                                        </a>
+                                    </div>
+                                    <div class="calendar-link-item">
+                                        <a href="{{ $links['outlook'] }}" target="_blank" rel="noopener noreferrer" class="btn-sm calendar-btn outlook-btn">
+                                            <i class="fas fa-envelope text-info"></i> Outlook
+                                        </a>
+                                    </div>
+                                    <div class="calendar-link-item">
+                                        <a href="data:text/calendar;charset=utf-8,{{ rawurlencode($links['apple']) }}" download="visita-{{ $ticket->ticket_number }}.ics" class="btn-sm calendar-btn apple-btn">
+                                            <i class="fas fa-calendar-check text-success"></i> Apple / iCal
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
                     @endif
 
                 </div>
@@ -424,7 +381,7 @@
 
             <div class="text-center mt-4">
                 <a
-                    href="https://wa.me/573137915029"
+                    href="https://wa.me/{{ config('pqrs.agency_phone') }}"
                     target="_blank"
                     class="text-muted font-weight-bold small btn-link text-decoration-none"
                 >

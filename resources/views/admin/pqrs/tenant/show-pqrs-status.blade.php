@@ -121,12 +121,12 @@
         [
             'label'    => 'Cotización',
             'icon'     => 'fa-file-invoice-dollar',
-            'statuses' => ['quoted_pending', 'quoted', 'approved', 'rejected'],
+            'statuses' => ['quoted', 'approved', 'rejected'],
         ],
         [
             'label'    => 'Trabajo',
             'icon'     => 'fa-tools',
-            'statuses' => ['work_scheduled', 'work_scheduled_confirmed', 'in_progress', 'work_reported'],
+            'statuses' => ['work_scheduled', 'work_scheduled_confirmed', 'in_progress'],
         ],
         [
             'label'    => 'Cerrado',
@@ -182,6 +182,16 @@
                             {{ strtoupper($ticket->status_label) }}
                         </span>
                         <h4 class="mt-3 font-weight-bold text-muted">#{{ $ticket->ticket_number }}</h4>
+
+                        @if(in_array($ticket->status, ['visit_scheduled', 'work_scheduled'], true))
+                            <div class="alert alert-primary mt-3 mb-0">
+                                <i class="fas fa-calendar-alt mr-1"></i>
+                                Tenemos fechas propuestas para la {{ $ticket->status === 'work_scheduled' ? 'ejecución del trabajo' : 'visita de diagnóstico' }}.
+                                <a href="{{ route('pqrs.public.schedule', $ticket->public_token) }}" class="btn btn-primary btn-sm ml-2">
+                                    Elegir fecha
+                                </a>
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Stepper --}}

@@ -86,21 +86,7 @@ class TicketQuote extends Model
      */
     public function getOwnerReviewUrlAttribute(): string
     {
-        return route('owner.review-quote', [
-            'ticket' => $this->ticket_id,
-            'token'  => $this->access_token,
-        ]);
-    }
- 
-    /**
-     * URL pública para rechazo directo desde el email.
-     */
-    public function getOwnerRejectUrlAttribute(): string
-    {
-        return route('owner.reject-quote', [
-            'ticket' => $this->ticket_id,
-            'token'  => $this->access_token,
-        ]);
+        return route('pqrs.public.quote', $this->access_token);
     }
  
     public function getIsApprovedAttribute(): bool

@@ -2,174 +2,178 @@
 
 namespace App\Http\Livewire\Pqrs\Modals;
 
+use App\Exceptions\InvalidPqrsTransition;
 use App\Models\Apartment;
-use Livewire\Component;
-use App\Models\PqrsTicket;
-use App\Models\PqrstLog;
 use App\Models\Owner;
+use App\Models\PqrsTicket;
+use App\Models\Tenant;
+use App\Services\PqrsService;
 use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
+/**
+ * Validación del ticket por el operador: compara lo que reportó quien radicó
+ * con los datos registrados y vincula arrendatario, apartamento y propietario.
+ *
+ * No modifica datos maestros (antes cambiaba el propietario del apartamento al
+ * validar un ticket). Si el arrendatario no existe, se registra con los datos
+ * confirmados por el operador.
+ */
 class ValidateTicketModal extends Component
 {
-    // Mantenemos solo el ticketId o la instancia cargada dinámicamente
     public $ticketId;
-    public $owners = [];
 
-    // Campos del Ticket para el formulario
-    public $priority;
-    public $owner_id;
-    public $description;
-    public $ticket_number; // Propiedad auxiliar para el título del modal
+    // Arrendatario: existente (tenantId) o nuevo con estos datos
+    public $tenantId = null;
+    public $tenant_name = '';
+    public $tenant_email = '';
+    public $tenant_phone = '';
 
-    // Control del formulario dinámico de propietario
+    public $apartment_id = '';
+    public $owner_id = '';
+    public $priority = 'medium';
+    public $contract_number = '';
+    public $description = '';
+
+    // Registro rápido de propietario
     public $showCreateOwnerForm = false;
-
-    // Campos para la creación rápida de Propietario
     public $new_owner_name;
     public $new_owner_email;
     public $new_owner_phone;
 
-    public $ticket;
-
-    protected $listeners = ['openValidateModal' => 'loadTicketData'];
-
-    public function mount($ticketId = null)
-    {
-        $this->loadOwners();
-
-        if ($ticketId) {
-            $this->loadTicketData($ticketId);
-        }
-
-        $this->ticket = PqrsTicket::findOrFail($ticketId)->load('apartment');
-    }
-
-    public function getPqrsTicketProperty()
-    {
-        return PqrsTicket::find($this->ticketId);
-    }
-
-    public function loadTicketData($ticketId)
+    public function mount($ticketId): void
     {
         $this->ticketId = $ticketId;
-        $ticket = PqrsTicket::find($ticketId);
+        $ticket = $this->ticket;
 
-        if ($ticket) {
-            $this->ticket_number   = $ticket->ticket_number;
-            
-            // Convertimos a string minúscula para asegurar la coincidencia exacta con el <option>
-            $this->priority        = strtolower((string) ($ticket->priority ?? 'medium'));
-            
-            $this->owner_id        = $ticket->owner_id;
-            $this->description     = $ticket->description;
-        }
+        $this->priority = $ticket->priority ?: 'medium';
+        $this->description = $ticket->description;
+        $this->contract_number = $ticket->contract_number;
+        $this->apartment_id = $ticket->apartment_id;
+        $this->owner_id = $ticket->owner_id ?: $ticket->apartment?->owner_id;
 
-        $this->loadOwners();
-        $this->showCreateOwnerForm = false;
+        // Arrendatario ya vinculado, o uno registrado con la cédula reportada.
+        $tenant = $ticket->tenant
+            ?: Tenant::where('document_number', $ticket->reporter_document)->first();
+
+        $this->tenantId = $tenant?->id;
+        $this->tenant_name = $tenant?->name ?? $ticket->reporter_name;
+        $this->tenant_email = $tenant?->email ?? $ticket->reporter_email;
+        $this->tenant_phone = $tenant?->phone ?? $ticket->reporter_phone;
+    }
+
+    public function getTicketProperty(): PqrsTicket
+    {
+        return PqrsTicket::with(['tenant', 'apartment.condominio', 'condominio'])->findOrFail($this->ticketId);
+    }
+
+    public function updatedApartmentId($value): void
+    {
+        // Por defecto, el propietario registrado del apartamento elegido.
+        $this->owner_id = Apartment::find($value)?->owner_id ?? $this->owner_id;
+    }
+
+    public function toggleCreateOwner(): void
+    {
+        $this->showCreateOwnerForm = ! $this->showCreateOwnerForm;
         $this->resetNewOwnerFields();
     }
 
-    public function loadOwners()
-    {
-        $this->owners = Owner::orderBy('name')->get();
-    }
-
-    public function toggleCreateOwner()
-    {
-        $this->showCreateOwnerForm = !$this->showCreateOwnerForm;
-        $this->resetNewOwnerFields();
-    }
-
-    public function saveNewOwner()
+    public function saveNewOwner(): void
     {
         $this->validate([
-            'new_owner_name'  => 'required|string|max:255',
+            'new_owner_name' => 'required|string|max:255',
             'new_owner_email' => 'required|email|unique:owners,email',
             'new_owner_phone' => 'required|string|max:20',
         ]);
 
         $owner = Owner::create([
-            'name'  => $this->new_owner_name,
+            'name' => $this->new_owner_name,
             'email' => $this->new_owner_email,
             'phone' => $this->new_owner_phone,
         ]);
 
-        $this->loadOwners();
         $this->owner_id = $owner->id;
-
         $this->showCreateOwnerForm = false;
         $this->resetNewOwnerFields();
-
-        session()->flash('owner_message', 'Propietario registrado y seleccionado exitosamente.');
+        session()->flash('owner_message', 'Propietario registrado y seleccionado.');
     }
 
-    private function resetNewOwnerFields()
+    public function saveTicket(PqrsService $pqrs)
     {
-        $this->reset(['new_owner_name', 'new_owner_email', 'new_owner_phone']);
-        $this->resetErrorBag(['new_owner_name', 'new_owner_email', 'new_owner_phone']);
-    }
+        $rules = [
+            'apartment_id' => 'required|exists:apartments,id',
+            'owner_id' => 'required|exists:owners,id',
+            'priority' => 'required|in:low,medium,high,critical',
+            'contract_number' => 'nullable|string|max:100',
+            'description' => 'nullable|string|max:2000',
+        ];
 
-    public function saveTicket()
-    {
-        $validatedData = $this->validate([
-            'priority'        => 'required|in:low,medium,high,critical',
-            'owner_id'        => 'required|exists:owners,id',
-            'description'     => 'nullable|string|max:1000',
-        ]);
-        
-        $ticket = PqrsTicket::findOrFail($this->ticketId);
+        if (! $this->tenantId) {
+            $rules += [
+                'tenant_name' => 'required|string|max:255',
+                'tenant_email' => 'required|email|max:255',
+                'tenant_phone' => 'required|string|max:20',
+            ];
+        }
 
-        $oldValues = $ticket->only(['contract_number', 'owner_id', 'priority', 'description', 'status']);
-
-        $ticket->update([
-            'owner_id'        => $validatedData['owner_id'],
-            'priority'        => $validatedData['priority'],
-            'description'     => $validatedData['description'],
-            'status'          => 'validated',
+        $data = $this->validate($rules, [
+            'apartment_id.required' => 'Selecciona el apartamento real del reporte.',
+            'owner_id.required' => 'Selecciona el propietario.',
         ]);
 
-        // Actualizar el propietario del apartamento
-        DB::transaction(function () use ($ticket, $validatedData) {
-            // 1. Actualizar el apartamento
-            $apartment = Apartment::findOrFail($ticket->apartment_id);
-            
-            $apartment->update([
-                'owner_id' => $validatedData['owner_id']
-            ]);
-        });
-        
-        // Registrar los logs del sistema
-        PqrstLog::create([
-            'ticket_id'   => $ticket->id,
-            'user_id'     => auth()->id(),
-            'event_type'  => 'ticket_validated',
-            'description' => 'El operador completó y validó la información del ticket.',
-            'old_values'  => $oldValues,
-            'new_values'  => $validatedData,
-            'metadata'    => [],
-            'source'      => 'admin',
-            'ip_address'  => request()->ip(),
-            'user_agent'  => request()->userAgent(),
-        ]);
+        try {
+            DB::transaction(function () use ($pqrs, $data) {
+                $ticket = $this->ticket;
 
-        // 1. Notificación interna mediante Flash Session
-        session()->flash('ticket_success', 'El ticket #' . $ticket->ticket_number . ' fue validado y actualizado correctamente.');
+                $tenantId = $this->tenantId ?: Tenant::create([
+                    'name' => $data['tenant_name'],
+                    'email' => $data['tenant_email'],
+                    'phone' => $data['tenant_phone'],
+                    'document_number' => $ticket->reporter_document,
+                    'document_type' => 'cedula',
+                ])->id;
 
-        // 2. Disparo de eventos de Livewire
-        $this->emit('closeValidateModal');
-        $this->emit('ticketValidated');
+                $pqrs->validate($ticket, [
+                    'tenant_id' => $tenantId,
+                    'apartment_id' => $data['apartment_id'],
+                    'owner_id' => $data['owner_id'],
+                    'priority' => $data['priority'],
+                    'contract_number' => $data['contract_number'] ?: null,
+                    'description' => $data['description'],
+                ], auth()->user());
+            });
+        } catch (InvalidPqrsTransition $exception) {
+            $this->addError('apartment_id', $exception->getMessage());
 
-        // 3. Notificación flotante JS (opcional para SweetAlert/Toastr)
-        $this->dispatchBrowserEvent('notify', [
-            'type'    => 'success',
-            'message' => 'Ticket actualizado con éxito'
-        ]);
+            return;
+        }
 
-        return redirect()->route('pqrs.show-admin', ['pqrs' => $ticket->id])->with('success', 'Ticket validado correctamente. Ya puedes asignar un contratista.');
+        return redirect()->route('pqrs.show-admin', $this->ticketId)
+            ->with('success', 'Ticket validado. Ya puedes asignar un contratista.');
     }
 
     public function render()
     {
-        return view('livewire.pqrs.modals.validate-ticket-modal');
+        $ticket = $this->ticket;
+        $condominioId = $ticket->condominio_id ?: $ticket->apartment?->condominio_id;
+
+        return view('livewire.pqrs.modals.validate-ticket-modal', [
+            'ticket' => $ticket,
+            'owners' => Owner::orderBy('name')->get(['id', 'name', 'email']),
+            // Apartamentos del condominio reportado; si no se reportó, todos.
+            'apartments' => Apartment::with('condominio')
+                ->when($condominioId, fn ($query) => $query->where('condominio_id', $condominioId))
+                ->orderBy('bloque')
+                ->orderBy('numero_apartamento')
+                ->get(),
+            'linkedTenant' => $this->tenantId ? Tenant::find($this->tenantId) : null,
+        ]);
+    }
+
+    private function resetNewOwnerFields(): void
+    {
+        $this->reset(['new_owner_name', 'new_owner_email', 'new_owner_phone']);
+        $this->resetErrorBag(['new_owner_name', 'new_owner_email', 'new_owner_phone']);
     }
 }

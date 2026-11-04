@@ -187,7 +187,7 @@ class AuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($previousUser)
-            ->put(route('contractors.finish-ticket', $ticket->id))
+            ->post(route('contractors.register-scheulde', $ticket->id), ['report' => 'Intento tras reasignación'])
             ->assertForbidden();
     }
 

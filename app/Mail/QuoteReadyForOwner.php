@@ -7,8 +7,6 @@ use App\Models\PqrsTicket;
 use App\Models\TicketQuote;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
-use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 class QuoteReadyForOwner extends Mailable
@@ -32,7 +30,7 @@ class QuoteReadyForOwner extends Mailable
      */
     public function build()
     {
-        return $this->markdown('view.name')
+        return $this->markdown('emails.pqrs.quote-owner')
             ->subject('Cotización lista para revisión - ' . $this->ticket->ticket_number)
             ->with([
                 'ticket' => $this->ticket,

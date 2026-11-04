@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PqrsPublicController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -58,18 +59,23 @@ Auth::routes(['register' => false]);
 Route::get('/home', [HomeController::class, 'index'])->name('home');
 
 // =========================================================================
-// Rutas públicas del flujo PQRS (arrendatario / propietario sin login)
-// PENDIENTE: hoy se identifican por ID consecutivo; deben exigir un token
-// o una URL firmada antes de ir a producción.
+// PQRS público (arrendatario / propietario, sin login). Se accede con tokens
+// secretos de 64 caracteres, nunca con el id del ticket. Limitado por IP.
 // =========================================================================
-Route::get('pqrs/create', [PqrsController::class, 'create'])->name('pqrs.create');
-Route::post('pqrs', [PqrsController::class, 'store'])->name('pqrs.store');
-Route::get('pqrs/view-quote/{ticket}', [PqrsController::class, 'viewQuote'])->name('tenant.view-quote');
-Route::post('/pqrs/quote/approve/{quote_id}', [PqrsController::class, 'approveQuote'])->name('pqrs.quote.approve');
-Route::post('/pqrs/quote/reject/{quote_id}', [PqrsController::class, 'rejectQuote'])->name('pqrs.quote.reject');
-Route::get('pqrs/show-schedule/{ticket}', [PqrsController::class, 'showSchedule'])->name('pqrs.show-schedule');
-Route::post('pqrs/confirm-schedule/{ticket}', [PqrsController::class, 'confirmSchedule'])->name('tenant.schedule.confirm');
-Route::get('/ticket-status/{ticket}', [PqrsController::class, 'publicStatus'])->name('pqrs.public-status');
+Route::middleware('throttle:30,1')->group(function () {
+    // Radicación (el envío lo procesa el componente Livewire Pqrs\CreateForm)
+    Route::get('pqrs/create', [PqrsController::class, 'create'])->name('pqrs.create');
+
+    // Arrendatario: seguimiento del ticket y elección de fecha de visita/trabajo
+    Route::get('pqrs/seguimiento/{token}', [PqrsPublicController::class, 'show'])->name('pqrs.public.show');
+    Route::get('pqrs/seguimiento/{token}/agenda', [PqrsPublicController::class, 'schedule'])->name('pqrs.public.schedule');
+    Route::post('pqrs/seguimiento/{token}/agenda', [PqrsPublicController::class, 'confirmSchedule'])->name('pqrs.public.schedule.confirm');
+
+    // Propietario: revisión de la cotización
+    Route::get('pqrs/cotizacion/{quoteToken}', [PqrsPublicController::class, 'quote'])->name('pqrs.public.quote');
+    Route::post('pqrs/cotizacion/{quoteToken}/aprobar', [PqrsPublicController::class, 'approveQuote'])->name('pqrs.public.quote.approve');
+    Route::post('pqrs/cotizacion/{quoteToken}/rechazar', [PqrsPublicController::class, 'rejectQuote'])->name('pqrs.public.quote.reject');
+});
 
 Route::middleware('auth')->group(function () use ($permissionResource, $inventoryActions) {
 
@@ -129,23 +135,17 @@ Route::middleware('auth')->group(function () use ($permissionResource, $inventor
     // =====================================================================
     // PQRS — vista del operador
     // =====================================================================
-    $permissionResource('pqrs', PqrsController::class, [
-        'tickets.list' => ['index'],
-        'tickets.manage' => ['update'],
-    ]);
-
-    Route::middleware('can:tickets.show')->group(function () {
-        Route::get('pqrs/show/admin/{pqrs}', [PqrsController::class, 'showTicket'])->name('pqrs.show-admin');
-        Route::get('pqrs/{pqrs}/attachments', [PqrsController::class, 'attachments'])->name('pqrs.attachments');
-    });
+    // La validación y la radicación desde el dashboard son componentes Livewire
+    // (Pqrs\Modals\ValidateTicketModal y Pqrs\AdminCreateForm) en estas páginas.
+    Route::get('pqrs', [PqrsController::class, 'index'])->name('pqrs.index')->middleware('can:tickets.list');
+    Route::get('pqrs/show/admin/{pqrs}', [PqrsController::class, 'showTicket'])->name('pqrs.show-admin')->middleware('can:tickets.show');
 
     Route::middleware('can:tickets.manage')->group(function () {
-        Route::post('pqrs/{pqrs}/assign', [PqrsController::class, 'assignContractor'])->name('pqrs.assign');
-        Route::put('pqrs/{ticket}/validate', [PqrsController::class, 'validateTicket'])->name('pqrs.validate');
         Route::post('pqrs/assignments/{ticket}', [PqrsController::class, 'assignTicket'])->name('pqrs.assignments');
         Route::post('pqrs/schedule-visit/{ticket}', [PqrsController::class, 'scheduleVisit'])->name('pqrs.schedule.store');
-        Route::post('pqrs/validate-visit/{ticket}', [PqrsController::class, 'validateVisit'])->name('pqrs.validate-visit');
+        Route::post('pqrs/requote/{ticket}', [PqrsController::class, 'requestRequote'])->name('pqrs.requote');
         Route::post('pqrs/ticket/close/{ticket}', [PqrsController::class, 'closeTicket'])->name('pqrs.close');
+        Route::post('pqrs/ticket/cancel/{ticket}', [PqrsController::class, 'cancelTicket'])->name('pqrs.cancel');
     });
 
     // =====================================================================
@@ -162,10 +162,10 @@ Route::middleware('auth')->group(function () use ($permissionResource, $inventor
         Route::get('contractors-admin', [ContractorController::class, 'admin'])->name('contractors.admin');
         Route::post('contractors/accept-ticket/{ticket}', [ContractorController::class, 'acceptAssignment'])->name('contractors.accept-ticket');
         Route::post('contractors/quote-ticket/{ticket}', [ContractorController::class, 'generateQuote'])->name('contractors.quote-ticket');
-        Route::get('pqrs/report-visit/{ticket}', [PqrsController::class, 'registerScheuldeView'])->name('contractors.register-schedule-view');
-        Route::post('contractors/register-scheulde/{ticket}', [PqrsController::class, 'registerScheuldeContractor'])->name('contractors.register-scheulde');
+        // Reporte de la visita confirmada: diagnóstico, o fin del trabajo con evidencias.
+        Route::get('pqrs/report-visit/{ticket}', [ContractorController::class, 'reportVisitForm'])->name('contractors.register-schedule-view');
+        Route::post('contractors/register-scheulde/{ticket}', [ContractorController::class, 'reportVisit'])->name('contractors.register-scheulde');
         Route::put('pqrs/work-start-schedule/{ticket}', [ContractorController::class, 'startWork'])->name('start.work-schedule');
-        Route::put('/tickets/{ticket}/finalizar', [ContractorController::class, 'finishTicket'])->name('contractors.finish-ticket');
     });
 
     // =====================================================================
