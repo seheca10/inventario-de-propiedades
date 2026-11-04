@@ -1,127 +1,134 @@
-<div class="ui-app-wrapper">
-    <!-- Mensaje Flash / Alerta -->
-    @if(session()->has('message'))
-        <div class="ui-alert-banner">
-            <div class="ui-alert-content">
-                <span class="ui-alert-icon">
-                    <i class="fas fa-check"></i>
-                </span>
-                <div>
-                    <strong>¡Operación completada!</strong>
-                    <p>{{ session('message') }}</p>
-                </div>
-            </div>
-            <button type="button" class="ui-alert-close" onclick="this.parentElement.remove()">
-                <i class="fas fa-times"></i>
-            </button>
+<div class="ui-app-wrapper"
+     data-inventario-form
+     data-borrador-id="{{ $borradorId }}"
+     data-ultimo-guardado="{{ $ultimoGuardado }}"
+     @if($borradorId) wire:poll.20s.keep-alive="autoguardar" @endif>
+
+    {{-- Sin conexión: lo digitado se conserva en este dispositivo y se sincroniza al volver. --}}
+    <div wire:offline class="ui-alert-notice mb-3" role="status">
+        <i class="fas fa-wifi text-danger"></i>
+        <strong>Sin conexión.</strong> Puedes seguir diligenciando: tus cambios se guardan en este dispositivo y se enviarán al recuperar la conexión. Las fotos necesitan conexión.
+    </div>
+
+    @if($borradorId)
+        <div class="ui-autosave-status" aria-live="polite">
+            <i class="fas fa-cloud-upload-alt"></i>
+            @if($ultimoGuardado)
+                Progreso guardado {{ \Illuminate\Support\Carbon::parse($ultimoGuardado)->diffForHumans() }}
+            @else
+                Guardando progreso...
+            @endif
+            <span wire:loading wire:target="autoguardar"> · guardando...</span>
         </div>
     @endif
 
-    <!-- Stepper de Navegación -->
+    <!-- Stepper -->
     <nav class="ui-stepper-panel">
         <div class="ui-stepper-track">
-            
-            <!-- Paso 1 -->
-            <button type="button" wire:click="irAPaso(1)" class="ui-step-btn {{ $paso == 1 ? 'is-active' : '' }} {{ $paso > 1 ? 'is-done' : '' }}">
-                <div class="ui-step-indicator">
-                    @if($paso > 1)
-                        <i class="fas fa-check"></i>
-                    @else
-                        <span>1</span>
-                    @endif
-                </div>
-                <div class="ui-step-meta">
-                    <span class="ui-step-title">Plantilla</span>
-                    <span class="ui-step-subtitle">Distribución base</span>
-                </div>
-            </button>
+            @unless($inventarioId)
+                <button type="button" class="ui-step-btn {{ $paso == 1 ? 'is-active' : '' }} {{ $paso > 1 ? 'is-done' : '' }}" disabled>
+                    <div class="ui-step-indicator">
+                        @if($paso > 1) <i class="fas fa-check"></i> @else <span>1</span> @endif
+                    </div>
+                    <div class="ui-step-meta">
+                        <span class="ui-step-title">Plantilla</span>
+                        <span class="ui-step-subtitle">Distribución base</span>
+                    </div>
+                </button>
+                <div class="ui-stepper-divider {{ $paso >= 2 ? 'is-filled' : '' }}"></div>
+            @endunless
 
-            <div class="ui-stepper-divider {{ $paso >= 2 ? 'is-filled' : '' }}"></div>
-
-            <!-- Paso 2 -->
             <button type="button" wire:click="irAPaso(2)" class="ui-step-btn {{ $paso == 2 ? 'is-active' : '' }} {{ $paso > 2 ? 'is-done' : '' }}" @if($paso < 2) disabled @endif>
                 <div class="ui-step-indicator">
-                    @if($paso > 2)
-                        <i class="fas fa-check"></i>
-                    @else
-                        <span>2</span>
-                    @endif
+                    @if($paso > 2) <i class="fas fa-check"></i> @else <span>{{ $inventarioId ? 1 : 2 }}</span> @endif
                 </div>
                 <div class="ui-step-meta">
-                    <span class="ui-step-title">Datos Básicos</span>
+                    <span class="ui-step-title">Datos básicos</span>
                     <span class="ui-step-subtitle">Inmueble y contrato</span>
                 </div>
             </button>
 
             <div class="ui-stepper-divider {{ $paso >= 3 ? 'is-filled' : '' }}"></div>
 
-            <!-- Paso 3 -->
-            <button type="button" wire:click="irAPaso(3)" class="ui-step-btn {{ $paso == 3 ? 'is-active' : '' }}" @if($paso < 3) disabled @endif>
-                <div class="ui-step-indicator">
-                    <span>3</span>
-                </div>
+            <button type="button" wire:click="irAPaso(3)" class="ui-step-btn {{ $paso == 3 ? 'is-active' : '' }}" @if($paso < 2) disabled @endif>
+                <div class="ui-step-indicator"><span>{{ $inventarioId ? 2 : 3 }}</span></div>
                 <div class="ui-step-meta">
                     <span class="ui-step-title">Inspección</span>
                     <span class="ui-step-subtitle">Revisión de áreas</span>
                 </div>
             </button>
-
         </div>
     </nav>
 
-    <!-- PASO 1: SELECCIÓN DE PLANTILLA -->
     @if($paso == 1)
         <section class="ui-content-view">
+
+            {{-- Inventarios en curso: se retoman desde aquí, también desde otro dispositivo. --}}
+            @if($borradores->isNotEmpty())
+                <header class="ui-view-header">
+                    <div>
+                        <h2>Inventarios en curso</h2>
+                        <p>Quedaron guardados automáticamente. Continúa donde los dejaste.</p>
+                    </div>
+                    <span class="ui-counter-badge">{{ $borradores->count() }}</span>
+                </header>
+
+                <div class="ui-template-grid mb-4">
+                    @foreach($borradores as $borrador)
+                        <article class="ui-template-card" wire:key="borrador-{{ $borrador->id }}">
+                            <div class="ui-card-topbar">
+                                <span class="ui-prop-type"><i class="fas fa-history"></i> Paso {{ $borrador->paso }} de 3</span>
+                            </div>
+                            <h3 class="ui-card-title">{{ $borrador->resumen }}</h3>
+                            <p class="ui-condominio-tag">
+                                {{ $borrador->plantilla?->nombre ?? 'Plantilla eliminada' }} · actualizado {{ $borrador->updated_at->diffForHumans() }}
+                            </p>
+                            <a href="{{ route('inventarios.diligenciar', ['borrador' => $borrador->id]) }}" class="ui-btn ui-btn-select">
+                                Continuar
+                            </a>
+                            <button type="button" class="ui-btn ui-btn-outline mt-2"
+                                    wire:click="descartarBorrador({{ $borrador->id }})"
+                                    onclick="confirm('¿Descartar este inventario en curso? Se perderá lo diligenciado.') || event.stopImmediatePropagation()">
+                                Descartar
+                            </button>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+
             <header class="ui-view-header">
                 <div>
-                    <h2>Selecciona una Plantilla</h2>
-                    <p>Elige el modelo con los ambientes y espacios que corresponden a esta propiedad.</p>
+                    <h2>Selecciona una plantilla</h2>
+                    <p>Elige el modelo con los ambientes que corresponden a esta propiedad.</p>
                 </div>
-                <span class="ui-counter-badge">{{ count($plantillasDisponibles) }} disponibles</span>
+                <span class="ui-counter-badge">{{ $plantillasDisponibles->count() }} disponibles</span>
             </header>
 
-            @if(count($plantillasDisponibles) > 0)
+            @if($plantillasDisponibles->isNotEmpty())
                 <div class="ui-template-grid">
                     @foreach($plantillasDisponibles as $plantilla)
-                        <article class="ui-template-card {{ $plantillaId == $plantilla->id ? 'is-selected' : '' }}" wire:click="seleccionarPlantilla({{ $plantilla->id }})">
+                        <article class="ui-template-card" wire:key="plantilla-{{ $plantilla->id }}">
                             <div class="ui-card-topbar">
-                                <span class="ui-prop-type">
-                                    <i class="fas fa-building"></i> {{ $plantilla->tipo_de_propiedad }}
-                                </span>
-                                @if($plantillaId == $plantilla->id)
-                                    <span class="ui-pill-selected"><i class="fas fa-check"></i> Activa</span>
-                                @endif
+                                <span class="ui-prop-type"><i class="fas fa-building"></i> {{ $plantilla->tipo_de_propiedad }}</span>
                             </div>
 
                             <h3 class="ui-card-title">{{ $plantilla->nombre }}</h3>
 
-                            @if($plantilla->condominio)
-                                <p class="ui-condominio-tag">
+                            <p class="ui-condominio-tag {{ $plantilla->condominio ? '' : 'text-muted' }}">
+                                @if($plantilla->condominio)
                                     <i class="fas fa-map-marker-alt"></i> {{ $plantilla->condominio->nombre }}
-                                </p>
-                            @else
-                                <p class="ui-condominio-tag text-muted">Plantilla genérica</p>
-                            @endif
+                                @else
+                                    Plantilla genérica
+                                @endif
+                            </p>
 
                             <div class="ui-specs-row">
-                                <div class="ui-spec-chip">
-                                    <i class="fas fa-bed"></i>
-                                    <span>{{ $plantilla->numero_habitaciones }} hab</span>
-                                </div>
-                                <div class="ui-spec-chip">
-                                    <i class="fas fa-bath"></i>
-                                    <span>{{ $plantilla->numero_banos }} baños</span>
-                                </div>
+                                <div class="ui-spec-chip"><i class="fas fa-bed"></i><span>{{ $plantilla->numero_habitaciones }} hab</span></div>
+                                <div class="ui-spec-chip"><i class="fas fa-bath"></i><span>{{ $plantilla->numero_banos }} baños</span></div>
                             </div>
 
-                            <button type="button" 
-                                    wire:click.stop="seleccionarPlantilla({{ $plantilla->id }})" 
-                                    class="ui-btn {{ $plantillaId == $plantilla->id ? 'ui-btn-selected' : 'ui-btn-select' }}">
-                                @if($plantillaId == $plantilla->id)
-                                    <i class="fas fa-check"></i> Seleccionada
-                                @else
-                                    Usar esta plantilla
-                                @endif
+                            <button type="button" wire:click="seleccionarPlantilla({{ $plantilla->id }})" wire:loading.attr="disabled" class="ui-btn ui-btn-select">
+                                Usar esta plantilla
                             </button>
                         </article>
                     @endforeach
@@ -130,24 +137,21 @@
                 <div class="ui-empty-panel">
                     <div class="ui-empty-icon"><i class="fas fa-folder-plus"></i></div>
                     <h3>No hay plantillas creadas</h3>
-                    <p>Necesitas al menos una plantilla de inventario para empezar el proceso de inspección.</p>
-                    <a href="{{ route('inventory-templates.create') }}" class="ui-btn ui-btn-primary">
-                        <i class="fas fa-plus"></i> Crear Nueva Plantilla
-                    </a>
+                    <p>Necesitas al menos una plantilla de inventario para empezar.</p>
+                    @can('templates.manage')
+                        <a href="{{ route('inventory-templates.create') }}" class="ui-btn ui-btn-primary">
+                            <i class="fas fa-plus"></i> Crear plantilla
+                        </a>
+                    @endcan
                 </div>
             @endif
         </section>
 
-    <!-- PASO 2: DATOS BÁSICOS -->
     @elseif($paso == 2)
-        
         @include('inventarios.nuevo.partials.paso-2-datos-basicos')
 
-    <!-- PASO 3: INSPECCIÓN -->
     @elseif($paso == 3)
-        
         @include('inventarios.nuevo.partials.paso-3-inspeccion')
-    
     @endif
 </div>
 
@@ -1049,27 +1053,154 @@
         border-color: #fca5a5 !important;
     }
 
+
+/* ===== Estado del guardado automático ===== */
+.ui-autosave-status {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin-bottom: .75rem;
+    font-size: .8rem;
+    color: #64748b;
+}
+.ui-autosave-status i { color: #16a34a; }
+
 </style>
 @endpush
 
 @push('scripts')
 <script>
-    window.addEventListener('redirect', event => {
-        window.location.href = event.detail.url;
+/**
+ * Respaldo en el dispositivo para trabajo en campo.
+ *
+ * Livewire 2 descarta en silencio una petición que falla por red, incluidos los
+ * cambios diferidos que llevaba. Por eso el navegador guarda en localStorage
+ * todo lo que se digita en el formulario y, al volver la conexión (o al
+ * reabrir la página tras un corte de luz), lo reenvía con
+ * restaurarDesdeDispositivo() para que el servidor quede al día.
+ */
+(function () {
+    const PREFIJO = 'inventario-respaldo-';
+
+    function raiz() {
+        return document.querySelector('[data-inventario-form]');
+    }
+
+    function componente() {
+        const el = raiz();
+        const id = el && el.closest('[wire\\:id]') ? el.closest('[wire\\:id]').getAttribute('wire:id') : null;
+        return id && window.Livewire ? window.Livewire.find(id) : null;
+    }
+
+    function claveActual() {
+        const el = raiz();
+        const borrador = el ? el.dataset.borradorId : '';
+        return borrador ? PREFIJO + borrador : null;
+    }
+
+    function leer(clave) {
+        try { return JSON.parse(localStorage.getItem(clave) || 'null'); } catch (e) { return null; }
+    }
+
+    function escribir(clave, valor) {
+        try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* almacenamiento lleno o bloqueado */ }
+    }
+
+    function borrar(clave) {
+        try { localStorage.removeItem(clave); } catch (e) {}
+    }
+
+    // Guarda en el dispositivo todos los campos ligados a Livewire (se acumulan entre pasos).
+    function respaldar() {
+        const clave = claveActual();
+        const el = raiz();
+        if (!clave || !el) return;
+
+        const respaldo = leer(clave) || { datos: {} };
+        el.querySelectorAll('input, select, textarea').forEach(function (campo) {
+            const modelo = Array.from(campo.attributes).find(function (a) { return a.name.indexOf('wire:model') === 0; });
+            if (modelo && campo.type !== 'file') {
+                respaldo.datos[modelo.value] = campo.value;
+            }
+        });
+        respaldo.guardadoEn = Date.now();
+        escribir(clave, respaldo);
+    }
+
+    // Una petición falló (sin red): el servidor puede no tener lo digitado.
+    function marcarPendiente() {
+        const clave = claveActual();
+        const respaldo = clave ? leer(clave) : null;
+        if (respaldo) {
+            respaldo.pendiente = true;
+            escribir(clave, respaldo);
+        }
+    }
+
+    // Envía el respaldo completo al servidor y, si llega, lo da por sincronizado.
+    function sincronizar() {
+        const clave = claveActual();
+        const respaldo = clave ? leer(clave) : null;
+        const lw = componente();
+        if (!respaldo || !lw || !navigator.onLine) return;
+
+        lw.call('restaurarDesdeDispositivo', respaldo.datos).then(function () {
+            const actual = leer(clave);
+            if (actual && actual.guardadoEn === respaldo.guardadoEn) {
+                actual.pendiente = false;
+                escribir(clave, actual);
+            }
+        });
+    }
+
+    // ¿El dispositivo tiene cambios posteriores al último guardado del servidor?
+    // (p. ej. se fue la luz antes del siguiente guardado automático)
+    function dispositivoMasReciente() {
+        const clave = claveActual();
+        const respaldo = clave ? leer(clave) : null;
+        const servidor = Date.parse((raiz() && raiz().dataset.ultimoGuardado) || '') || 0;
+        return respaldo && (respaldo.pendiente || respaldo.guardadoEn > servidor + 2000);
+    }
+
+    let temporizador = null;
+    document.addEventListener('input', function (e) {
+        if (!raiz() || !raiz().contains(e.target)) return;
+        clearTimeout(temporizador);
+        temporizador = setTimeout(respaldar, 400);
+    });
+    document.addEventListener('change', function (e) {
+        if (raiz() && raiz().contains(e.target)) respaldar();
     });
 
-    window.addEventListener('notify', event => {
-        const notification = event.detail;
+    window.addEventListener('offline', marcarPendiente);
+    window.addEventListener('online', function () {
+        const clave = claveActual();
+        const respaldo = clave ? leer(clave) : null;
+        if (respaldo && respaldo.pendiente) setTimeout(sincronizar, 1000);
+    });
+
+    document.addEventListener('livewire:load', function () {
+        // Livewire descarta en silencio las peticiones que fallan por red.
+        window.Livewire.onError(function () { marcarPendiente(); });
+
+        // Al abrir la página (tras un corte de luz o en otro intento) se reenvía
+        // solo si el dispositivo tiene algo que el servidor no alcanzó a guardar.
+        setTimeout(function () { if (dispositivoMasReciente()) sincronizar(); }, 800);
+    });
+
+    window.addEventListener('inventario-respaldo-limpiar', function (e) {
+        if (e.detail && e.detail.borradorId) borrar(PREFIJO + e.detail.borradorId);
+    });
+
+    window.addEventListener('notify', function (event) {
+        const n = event.detail || {};
         if (typeof toastr !== 'undefined') {
-            toastr.options = { "closeButton": true, "progressBar": true, "positionClass": "toast-top-right", "timeOut": "3500" };
-            toastr[notification.type || 'info'](notification.message);
-        } else {
-            alert(notification.message);
+            toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 3500 };
+            toastr[n.type || 'info'](n.message);
+        } else if (window.console) {
+            console.info(n.message);
         }
     });
-
-    window.addEventListener('paso-cambiado', () => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+})();
 </script>
 @endpush

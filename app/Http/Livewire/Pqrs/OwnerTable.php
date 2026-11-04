@@ -223,7 +223,7 @@ class OwnerTable extends Component
                       ->orWhere('phone', 'like', "%{$this->search}%")
                 )
                 ->withCount(['tickets', 'apartments'])
-                ->orderBy('name')
+                ->orderBy('name')->orderBy('id')
                 ->paginate(10),
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Inventario;
+use App\Models\InventarioBorrador;
 use Illuminate\Http\Request;
 use App\Models\Condominio;
 use App\Models\InventoryTemplate;
@@ -23,7 +24,10 @@ class InventarioController extends Controller
         // OPTIMIZATION: Paginación y eager loading para evitar traer miles de registros
         $inventarios = Inventario::with(['agenteInmobiliario', 'propiedad'])
             ->orderBy('created_at', 'desc')
-            -> paginate(20);
+            // Desempate estable: con fechas iguales (p. ej. datos migrados) la
+            // paginación repetía u omitía inventarios entre páginas.
+            ->orderBy('id', 'desc')
+            ->paginate(20);
 
         return view('inventarios.index', compact('inventarios'));
     }
@@ -143,9 +147,22 @@ class InventarioController extends Controller
     }
 
     // Diligenciamiento del nuevo inventario
-    public function newFormatInventory()
+    /**
+     * Formulario de diligenciamiento. Con ?borrador=ID retoma un inventario en
+     * curso; el borrador debe ser del usuario (si no, 404 antes de renderizar).
+     */
+    public function newFormatInventory(Request $request)
     {
-        return view('inventarios.nuevo.diligenciar');
+        $borradorId = $request->query('borrador');
+
+        if ($borradorId !== null) {
+            abort_unless(
+                InventarioBorrador::whereKey((int) $borradorId)->where('user_id', $request->user()->id)->whereNull('inventario_id')->exists(),
+                404
+            );
+        }
+
+        return view('inventarios.nuevo.diligenciar', ['borradorId' => $borradorId]);
     }
 
     public function editnewFormatInventory($inventory)

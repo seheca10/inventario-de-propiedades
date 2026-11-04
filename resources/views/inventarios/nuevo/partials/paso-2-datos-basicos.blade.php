@@ -22,7 +22,7 @@
                 <div class="ui-field-group">
                     <label class="ui-label">Nombre del Arrendatario <span class="ui-required">*</span></label>
                     <input type="text" class="ui-input @error('inventario.arrendatario') is-invalid @enderror" 
-                            wire:model="inventario.arrendatario" placeholder="Nombre completo">
+                            wire:model.defer="inventario.arrendatario" placeholder="Nombre completo">
                     @error('inventario.arrendatario') <span class="ui-error-text">{{ $message }}</span> @enderror
                 </div>
 
@@ -30,13 +30,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Identificación (C.C. / NIT) <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.numero_identificacion_arrendatario') is-invalid @enderror" 
-                               wire:model="inventario.numero_identificacion_arrendatario" placeholder="Ej. 10203040">
+                               wire:model.defer="inventario.numero_identificacion_arrendatario" placeholder="Ej. 10203040">
                         @error('inventario.numero_identificacion_arrendatario') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Correo Electrónico <span class="ui-required">*</span></label>
                         <input type="email" class="ui-input @error('inventario.corre_electronico_arrendatario') is-invalid @enderror" 
-                                wire:model="inventario.corre_electronico_arrendatario" placeholder="correo@ejemplo.com">
+                                wire:model.defer="inventario.corre_electronico_arrendatario" placeholder="correo@ejemplo.com">
                         @error('inventario.corre_electronico_arrendatario') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -53,12 +53,12 @@
                     <div class="ui-field-group">
                         <label class="ui-label">N° de Contrato <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.numero_contrato') is-invalid @enderror" 
-                                wire:model="inventario.numero_contrato" placeholder="CNT-001">
+                                wire:model.defer="inventario.numero_contrato" placeholder="CNT-001">
                         @error('inventario.numero_contrato') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Tipo de Contrato <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.tipo_de_contrato') is-invalid @enderror" wire:model="inventario.tipo_de_contrato">
+                        <select class="ui-select @error('inventario.tipo_de_contrato') is-invalid @enderror" wire:model.defer="inventario.tipo_de_contrato">
                             <option value="">Seleccione...</option>
                             <option value="Arrendamiento">Arrendamiento</option>
                             <option value="Venta">Venta</option>
@@ -71,12 +71,12 @@
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">Fecha del Inventario <span class="ui-required">*</span></label>
-                        <input type="date" class="ui-input @error('inventario.fecha') is-invalid @enderror" wire:model="inventario.fecha">
+                        <input type="date" class="ui-input @error('inventario.fecha') is-invalid @enderror" wire:model.defer="inventario.fecha">
                         @error('inventario.fecha') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Asesor Responsable</label>
-                        <input type="text" class="ui-input" wire:model="inventario.nombre_asesor" placeholder="Nombre asesor">
+                        <input type="text" class="ui-input" wire:model.defer="inventario.nombre_asesor" placeholder="Nombre asesor">
                     </div>
                 </div>
 
@@ -84,13 +84,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Folio Matrícula Inmobiliaria (FMI) <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.fmi') is-invalid @enderror" 
-                               wire:model="inventario.fmi" placeholder="Ej. 001-123456">
+                               wire:model.defer="inventario.fmi" placeholder="Ej. 001-123456">
                         @error('inventario.fmi') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">N° Código Inmueble <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.numero_inmueble') is-invalid @enderror" 
-                               wire:model="inventario.numero_inmueble" placeholder="Código interno">
+                               wire:model.defer="inventario.numero_inmueble" placeholder="Código interno">
                         @error('inventario.numero_inmueble') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -106,7 +106,7 @@
                 <div class="ui-field-group">
                     <label class="ui-label">Dirección Completa <span class="ui-required">*</span></label>
                     <input type="text" class="ui-input @error('inventario.direccion') is-invalid @enderror" 
-                            wire:model="inventario.direccion" placeholder="Calle / Carrera # -">
+                            wire:model.defer="inventario.direccion" placeholder="Calle / Carrera # -">
                     @error('inventario.direccion') <span class="ui-error-text">{{ $message }}</span> @enderror
                 </div>
 
@@ -114,7 +114,7 @@
                     <!-- SELECT DE CONDOMINIO DINÁMICO -->
                     <div class="ui-field-group">
                         <label class="ui-label">Condominio / Conjunto <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.condominio') is-invalid @enderror" wire:model="inventario.condominio">
+                        <select class="ui-select @error('inventario.condominio') is-invalid @enderror" wire:model.defer="inventario.condominio">
                             <option value="">Seleccione un condominio...</option>
                             @foreach($condominios as $condo)
                                 <option value="{{ $condo->id }}">{{ $condo->nombre }}</option>
@@ -126,7 +126,7 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Nombre / Tipo Inmueble <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.inmueble') is-invalid @enderror" 
-                               wire:model="inventario.inmueble" placeholder="Ej. Casa 5 o Local 1">
+                               wire:model.defer="inventario.inmueble" placeholder="Ej. Casa 5 o Local 1">
                         @error('inventario.inmueble') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -135,13 +135,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Torre / Bloque <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.torre') is-invalid @enderror" 
-                               wire:model="inventario.torre" placeholder="Ej. Torre A">
+                               wire:model.defer="inventario.torre" placeholder="Ej. Torre A">
                         @error('inventario.torre') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Apartamento / Casa N° <span class="ui-required">*</span></label>
                         <input type="text" class="ui-input @error('inventario.numero_apartamento') is-invalid @enderror" 
-                               wire:model="inventario.numero_apartamento" placeholder="Ej. 501">
+                               wire:model.defer="inventario.numero_apartamento" placeholder="Ej. 501">
                         @error('inventario.numero_apartamento') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -156,19 +156,19 @@
 
                 <div class="ui-field-group">
                     <label class="ui-label">Lectura Contador Luz (kWh)</label>
-                    <input type="text" class="ui-input" wire:model="inventario.lectura_medidor_luz" placeholder="Lectura medidor de energía">
+                    <input type="text" inputmode="decimal" class="ui-input" wire:model.defer="inventario.lectura_medidor_luz" placeholder="Lectura medidor de energía">
                     @error('inventario.lectura_medidor_luz') <span class="ui-error-text">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">Lectura Contador Agua (m³)</label>
-                        <input type="text" class="ui-input" wire:model="inventario.lectura_medidor_agua" placeholder="Lectura acueducto">
+                        <input type="text" inputmode="decimal" class="ui-input" wire:model.defer="inventario.lectura_medidor_agua" placeholder="Lectura acueducto">
                         @error('inventario.lectura_medidor_agua') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Lectura Contador Gas (m³)</label>
-                        <input type="text" class="ui-input" wire:model="inventario.lectura_medidor_gas" placeholder="Lectura gas natural">
+                        <input type="text" inputmode="decimal" class="ui-input" wire:model.defer="inventario.lectura_medidor_gas" placeholder="Lectura gas natural">
                         @error('inventario.lectura_medidor_gas') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -189,13 +189,13 @@
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">Tipo de Propiedad <span class="ui-required">*</span></label>
-                        <input type="text" class="ui-input ui-input-readonly" wire:model="inventario.tipo_de_propiedad" readonly>
+                        <input type="text" class="ui-input ui-input-readonly" wire:model.defer="inventario.tipo_de_propiedad" readonly>
                         @error('inventario.tipo_de_propiedad') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Área Construida (m²) <span class="ui-required">*</span></label>
                         <input type="number" step="0.01" class="ui-input @error('inventario.metros') is-invalid @enderror" 
-                               wire:model="inventario.metros" placeholder="Ej. 85">
+                               wire:model.defer="inventario.metros" placeholder="Ej. 85">
                         @error('inventario.metros') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -204,13 +204,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">N° de Habitaciones / Alcobas <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.alcobas') is-invalid @enderror" 
-                               wire:model="inventario.alcobas" placeholder="Total habitaciones">
+                               wire:model.defer="inventario.alcobas" placeholder="Total habitaciones">
                         @error('inventario.alcobas') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">N° de Baños <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.banos') is-invalid @enderror" 
-                               wire:model="inventario.banos" placeholder="Total baños">
+                               wire:model.defer="inventario.banos" placeholder="Total baños">
                         @error('inventario.banos') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -226,7 +226,7 @@
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">¿Tiene Garaje? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.garaje') is-invalid @enderror" wire:model="inventario.garaje">
+                        <select class="ui-select @error('inventario.garaje') is-invalid @enderror" wire:model.defer="inventario.garaje">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -234,7 +234,7 @@
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">¿Tiene Depósito? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.deposito') is-invalid @enderror" wire:model="inventario.deposito">
+                        <select class="ui-select @error('inventario.deposito') is-invalid @enderror" wire:model.defer="inventario.deposito">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -245,7 +245,7 @@
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">¿Tiene Patio? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.patio') is-invalid @enderror" wire:model="inventario.patio">
+                        <select class="ui-select @error('inventario.patio') is-invalid @enderror" wire:model.defer="inventario.patio">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -253,7 +253,7 @@
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">¿Tiene Jardín? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.jardin') is-invalid @enderror" wire:model="inventario.jardin">
+                        <select class="ui-select @error('inventario.jardin') is-invalid @enderror" wire:model.defer="inventario.jardin">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -264,7 +264,7 @@
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">¿Alcoba de Servicio? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.alcoba_de_servicio') is-invalid @enderror" wire:model="inventario.alcoba_de_servicio">
+                        <select class="ui-select @error('inventario.alcoba_de_servicio') is-invalid @enderror" wire:model.defer="inventario.alcoba_de_servicio">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -272,7 +272,7 @@
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">¿Baño de Servicio? <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.bano_de_servicio') is-invalid @enderror" wire:model="inventario.bano_de_servicio">
+                        <select class="ui-select @error('inventario.bano_de_servicio') is-invalid @enderror" wire:model.defer="inventario.bano_de_servicio">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -292,13 +292,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Aires Acondicionados <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.aires_acondicinados') is-invalid @enderror" 
-                               wire:model="inventario.aires_acondicinados" placeholder="0">
+                               wire:model.defer="inventario.aires_acondicinados" placeholder="0">
                         @error('inventario.aires_acondicinados') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Controles de A/A <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.controles_aires_acondicinados') is-invalid @enderror" 
-                               wire:model="inventario.controles_aires_acondicinados" placeholder="0">
+                               wire:model.defer="inventario.controles_aires_acondicinados" placeholder="0">
                         @error('inventario.controles_aires_acondicinados') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -306,14 +306,14 @@
                 <div class="ui-field-group">
                     <label class="ui-label">Ventiladores de Techo / Pared <span class="ui-required">*</span></label>
                     <input type="number" min="0" class="ui-input @error('inventario.ventiladores') is-invalid @enderror" 
-                           wire:model="inventario.ventiladores" placeholder="0">
+                           wire:model.defer="inventario.ventiladores" placeholder="0">
                     @error('inventario.ventiladores') <span class="ui-error-text">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
                         <label class="ui-label">Calentador de Agua <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.calentador_de_agua') is-invalid @enderror" wire:model="inventario.calentador_de_agua">
+                        <select class="ui-select @error('inventario.calentador_de_agua') is-invalid @enderror" wire:model.defer="inventario.calentador_de_agua">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -321,7 +321,7 @@
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Calentador de Gas <span class="ui-required">*</span></label>
-                        <select class="ui-select @error('inventario.calentador_de_gas') is-invalid @enderror" wire:model="inventario.calentador_de_gas">
+                        <select class="ui-select @error('inventario.calentador_de_gas') is-invalid @enderror" wire:model.defer="inventario.calentador_de_gas">
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
                         </select>
@@ -341,13 +341,13 @@
                     <div class="ui-field-group">
                         <label class="ui-label">Llaves Principales / Acceso <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.numero_de_llaves') is-invalid @enderror" 
-                               wire:model="inventario.numero_de_llaves" placeholder="0">
+                               wire:model.defer="inventario.numero_de_llaves" placeholder="0">
                         @error('inventario.numero_de_llaves') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
                         <label class="ui-label">Llaves de Habitaciones <span class="ui-required">*</span></label>
                         <input type="number" min="0" class="ui-input @error('inventario.numero_de_llaves_habitaciones') is-invalid @enderror" 
-                               wire:model="inventario.numero_de_llaves_habitaciones" placeholder="0">
+                               wire:model.defer="inventario.numero_de_llaves_habitaciones" placeholder="0">
                         @error('inventario.numero_de_llaves_habitaciones') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -355,7 +355,7 @@
                 <div class="ui-field-group">
                     <label class="ui-label">Llaves de Depósitos / Candados <span class="ui-required">*</span></label>
                     <input type="number" min="0" class="ui-input @error('inventario.numero_de_llaves_depositos') is-invalid @enderror" 
-                           wire:model="inventario.numero_de_llaves_depositos" placeholder="0">
+                           wire:model.defer="inventario.numero_de_llaves_depositos" placeholder="0">
                     @error('inventario.numero_de_llaves_depositos') <span class="ui-error-text">{{ $message }}</span> @enderror
                 </div>
             </div>
@@ -366,8 +366,9 @@
 
     <!-- Barra de Acciones y Navegación -->
     <footer class="ui-actions-footer">
-        <button type="button" class="ui-btn ui-btn-outline" wire:click="irAPaso(1)">
-            <i class="fas fa-arrow-left"></i> Cambiar Plantilla
+        {{-- El progreso queda guardado: se puede salir y retomar desde "Inventarios en curso". --}}
+        <button type="button" class="ui-btn ui-btn-outline" wire:click="continuarDespues">
+            <i class="fas fa-pause"></i> Continuar después
         </button>
         <button type="button" class="ui-btn ui-btn-primary" wire:click="irAPaso(3)">
             Continuar a Inspección <i class="fas fa-arrow-right"></i>

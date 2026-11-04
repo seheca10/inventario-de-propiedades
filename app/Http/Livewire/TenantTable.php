@@ -179,7 +179,7 @@ class TenantTable extends Component
                       ->orWhere('phone', 'like', "%{$this->search}%")
                 )
                 ->withCount(['apartments'])
-                ->orderBy('name')
+                ->orderBy('name')->orderBy('id')
                 ->paginate(10),
         ]);
     }

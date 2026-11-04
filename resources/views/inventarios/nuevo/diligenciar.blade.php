@@ -1,15 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Diligenciamiento de Inventario')
+@section('title', 'Diligenciamiento de inventario')
 
 @section('content')
-    @livewire('diligenciar-inventario')
+    {{-- ?borrador=ID retoma un inventario en curso (ver "Inventarios en curso" en el paso 1). --}}
+    @livewire('diligenciar-inventario', ['borrador' => $borradorId])
 @endsection
-
-@section('css')
-  @livewireStyles
-@stop
-
-@section('js')
-  @livewireScripts
-@stop

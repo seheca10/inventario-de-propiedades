@@ -1,32 +1,40 @@
+@php
+    $iconos = [
+        'entrada' => 'door-open', 'hall' => 'couch', 'cocina' => 'utensils', 'alcoba_principal' => 'bed',
+        'bano_principal' => 'bath', 'habitacion_adicional' => 'bed', 'bano_adicional' => 'bath',
+        'balcon' => 'wind', 'patio' => 'tshirt', 'estudio' => 'tv',
+    ];
+    $observacionesPorSeccion = collect($observaciones)->map(fn ($obs, $i) => $obs + ['indice' => $i])->groupBy(fn ($obs) => $obs['seccion'] ?? 'general');
+    $camposTexto = \App\Services\Inventarios\InventarioFormulario::CAMPOS_TEXTO;
+@endphp
+
 <section class="ui-content-view">
-            
-    <!-- Alerta Informativa si hay elementos en estado "Malo" -->
-    @if($this->tieneObservacionesRequeridas())
+
+    @if($this->tieneEstadosMalos())
         <div class="ui-alert-notice mb-3">
             <div class="d-flex align-items-center gap-2">
                 <i class="fas fa-exclamation-triangle text-amber"></i>
-                <span>Hay elementos marcados como <strong>"Malo"</strong>. Te recomendamos adjuntar fotos y notas en la sección correspondiente como evidencia.</span>
+                <span>Hay elementos marcados como <strong>"Malo"</strong>. Adjunta una foto y una nota en la sección correspondiente como evidencia.</span>
             </div>
         </div>
     @endif
 
-    <!-- Banner Dashboard Resumen -->
+    <!-- Banner resumen -->
     <div class="ui-inspection-banner">
         <div class="ui-banner-col">
             <span class="ui-banner-label">CONTRATO EN REVISIÓN</span>
-            <h3 class="ui-banner-title">{{ $inventario['numero_contrato'] ?: 'Sin Contrato' }}</h3>
+            <h3 class="ui-banner-title">{{ $inventario['numero_contrato'] ?: 'Sin contrato' }}</h3>
             <div class="ui-banner-tags">
                 <span><i class="fas fa-user"></i> {{ $inventario['arrendatario'] ?: 'No asignado' }}</span>
                 <span><i class="fas fa-map-marker-alt"></i> {{ $inventario['direccion'] ?: 'Sin dirección' }}</span>
                 <span><i class="fas fa-building"></i> {{ $inventario['tipo_de_propiedad'] }}</span>
             </div>
         </div>
-        
+
         <div class="ui-banner-actions">
-            <!-- Botón para Observación General -->
-            <button type="button" class="ui-btn-action-banner" wire:click="abrirObservacionGeneral">
+            <button type="button" class="ui-btn-action-banner" wire:click="abrirObservacion">
                 <i class="fas fa-camera"></i>
-                <span>Novedad General ({{ count($observacionesAgregadas['general'] ?? []) }})</span>
+                <span>Novedad general ({{ count($observacionesPorSeccion['general'] ?? []) }})</span>
             </button>
 
             <div class="ui-banner-badge">
@@ -36,128 +44,97 @@
         </div>
     </div>
 
-    <!-- Novedades / Observaciones Generales Registradas -->
-    @if(!empty($observacionesAgregadas['general']))
+    <!-- Observaciones generales -->
+    @if(!empty($observacionesPorSeccion['general']))
         <div class="ui-general-obs-panel mb-4">
             <div class="ui-obs-panel-header">
-                <h6><i class="fas fa-clipboard-list text-primary"></i> Observaciones Generales del Inmueble</h6>
-                <button type="button" class="ui-btn-mini-add" wire:click="abrirObservacionGeneral">
+                <h6><i class="fas fa-clipboard-list text-primary"></i> Observaciones generales del inmueble</h6>
+                <button type="button" class="ui-btn-mini-add" wire:click="abrirObservacion">
                     <i class="fas fa-plus"></i> Agregar otra
                 </button>
             </div>
             <div class="ui-obs-grid">
-                @foreach($observacionesAgregadas['general'] as $idx => $obs)
-                    <div class="ui-obs-card">
-                        @if(!empty($obs['imagen']))
-                            <div class="ui-obs-thumb">
-                                <img src="{{ asset('storage/' . $obs['imagen']) }}" alt="Evidencia">
-                            </div>
-                        @endif
-                        <div class="ui-obs-body">
-                            <p class="ui-obs-text">{{ $obs['texto'] }}</p>
-                            <span class="ui-obs-date"><i class="far fa-clock"></i> {{ $obs['timestamp'] }}</span>
-                        </div>
-                        <button type="button" class="ui-obs-delete-btn" wire:click="eliminarObservacion('general', {{ $idx }})" title="Eliminar observación">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
+                @foreach($observacionesPorSeccion['general'] as $obs)
+                    @include('inventarios.nuevo.partials.observacion-card', ['obs' => $obs])
                 @endforeach
             </div>
         </div>
     @endif
 
-    <!-- Grilla de Secciones e Inspección -->
+    <!-- Secciones -->
     <div class="ui-sections-stack">
-        @foreach($secciones as $seccionIndex => $seccion)
+        @foreach($secciones as $seccion)
             @php
-                $seccionId = $seccion['id'] ?? $seccionIndex;
-                $obsKey = 'habitacion_' . $seccionId;
-                $observacionesSeccion = $observacionesAgregadas[$obsKey] ?? [];
+                $key = $seccion['key'];
+                $obsSeccion = $observacionesPorSeccion[$key] ?? collect();
             @endphp
 
-            <article class="ui-section-card area-{{ $seccion['area_tipo'] }}">
+            <article class="ui-section-card area-{{ $seccion['tipo'] }}" wire:key="seccion-{{ $key }}">
                 <header class="ui-section-header">
                     <div class="ui-section-title-wrap">
                         <span class="ui-area-icon">
-                            <i class="fas fa-{{ $seccion['area_tipo'] == 'propiedad' ? 'city' : ($seccion['area_tipo'] == 'habitacion' ? 'bed' : 'bath') }}"></i>
+                            <i class="fas fa-{{ $iconos[$seccion['tipo']] ?? 'th-large' }}"></i>
                         </span>
                         <div>
                             <h4>{{ $seccion['titulo'] }}</h4>
-                            <span class="ui-area-type">{{ $seccion['area_tipo'] }}</span>
                         </div>
                     </div>
-                    
+
                     <div class="ui-section-header-actions">
-                        <!-- Botón para añadir novedad de esta área -->
-                        <button type="button" 
-                                class="ui-btn-section-obs {{ count($observacionesSeccion) > 0 ? 'has-obs' : '' }}" 
-                                wire:click="abrirObservacionHabitacion('{{ $seccionId }}', '{{ $seccion['titulo'] }}')"
+                        <button type="button"
+                                class="ui-btn-section-obs {{ $obsSeccion->isNotEmpty() ? 'has-obs' : '' }}"
+                                wire:click="abrirObservacion('{{ $key }}')"
                                 title="Adjuntar nota o foto para esta área">
                             <i class="fas fa-camera"></i>
-                            <span>{{ count($observacionesSeccion) > 0 ? count($observacionesSeccion) . ' Evidencias' : '+ Novedad' }}</span>
+                            <span>{{ $obsSeccion->isNotEmpty() ? $obsSeccion->count() . ' evidencias' : '+ Novedad' }}</span>
                         </button>
-
                         <span class="ui-counter-tag">{{ count($seccion['campos']) }} elementos</span>
                     </div>
                 </header>
 
                 <div class="ui-items-grid">
-                    @foreach($seccion['campos'] as $campoKey => $campo)
+                    @foreach($seccion['campos'] as $campo)
                         @php
-                            $valorActual = $valoresCampos[$campoKey] ?? 'Bueno';
+                            $ruta = "valores.{$key}.{$campo}";
+                            $valorActual = $valores[$key][$campo] ?? 'Bueno';
+                            $esTexto = in_array($campo, $camposTexto, true);
                         @endphp
-                        <div class="ui-item-box {{ $valorActual === 'Malo' ? 'border-danger-soft' : '' }}">
+                        <div class="ui-item-box {{ $valorActual === 'Malo' ? 'border-danger-soft' : '' }}" wire:key="campo-{{ $key }}-{{ $campo }}">
                             <div class="ui-item-header">
-                                <label class="ui-item-name" title="{{ $campo['nombre'] }}">
-                                    {{ $campo['nombre'] }}
+                                <label class="ui-item-name" for="{{ $key }}-{{ $campo }}">
+                                    {{ \App\Services\SeccionFields::formatNombreCampo($campo) }}
                                 </label>
-                                @if($campo['obligatorio'])
-                                    <span class="ui-dot-required" title="Obligatorio">*</span>
-                                @endif
                             </div>
 
-                            <!-- Selector de Estado con Validación -->
                             <div class="ui-status-select-wrap">
-                                <select class="ui-status-select state-{{ strtolower(str_replace('/', '', $valorActual)) }} @error('valoresCampos.' . $campoKey) is-invalid-select @enderror" 
-                                        wire:model="valoresCampos.{{ $campoKey }}">
-                                    <option value="Bueno">✓ Bueno</option>
-                                    <option value="Regular">⚠ Regular</option>
-                                    <option value="Malo">✗ Malo</option>
-                                    <option value="N/A">∅ N/A</option>
-                                </select>
+                                @if($esTexto)
+                                    <input type="text" id="{{ $key }}-{{ $campo }}" class="ui-input" wire:model.defer="{{ $ruta }}" placeholder="Ej. aluminio, PVC">
+                                @else
+                                    <select id="{{ $key }}-{{ $campo }}"
+                                            class="ui-status-select state-{{ strtolower(str_replace('/', '', $valorActual)) }} @error($ruta) is-invalid-select @enderror"
+                                            wire:model="{{ $ruta }}">
+                                        <option value="Bueno">✓ Bueno</option>
+                                        <option value="Regular">⚠ Regular</option>
+                                        <option value="Malo">✗ Malo</option>
+                                        <option value="N/A">∅ N/A</option>
+                                    </select>
+                                @endif
                             </div>
-                            @error('valoresCampos.' . $campoKey)
+                            @error($ruta)
                                 <span class="ui-error-text small">{{ $message }}</span>
                             @enderror
                         </div>
                     @endforeach
                 </div>
 
-                <!-- Lista de Observaciones registradas para esta área -->
-                @if(count($observacionesSeccion) > 0)
+                @if($obsSeccion->isNotEmpty())
                     <div class="ui-section-obs-tray">
                         <div class="ui-tray-title">
-                            <i class="fas fa-paperclip"></i> Evidencias y notas adjuntas ({{ count($observacionesSeccion) }}):
+                            <i class="fas fa-paperclip"></i> Evidencias y notas ({{ $obsSeccion->count() }}):
                         </div>
                         <div class="ui-obs-grid">
-                            @foreach($observacionesSeccion as $idx => $obs)
-                                <div class="ui-obs-card">
-                                    @if(!empty($obs['imagen']))
-                                        <div class="ui-obs-thumb">
-                                            <img src="{{ asset('storage/' . $obs['imagen']) }}" alt="Foto evidencia">
-                                        </div>
-                                    @endif
-                                    <div class="ui-obs-body">
-                                        <p class="ui-obs-text">{{ $obs['texto'] }}</p>
-                                        <span class="ui-obs-date"><i class="far fa-clock"></i> {{ $obs['timestamp'] }}</span>
-                                    </div>
-                                    <button type="button" 
-                                            class="ui-obs-delete-btn" 
-                                            wire:click="eliminarObservacion('{{ $obsKey }}', {{ $idx }})" 
-                                            title="Eliminar observación">
-                                        <i class="fas fa-trash-alt"></i>
-                                    </button>
-                                </div>
+                            @foreach($obsSeccion as $obs)
+                                @include('inventarios.nuevo.partials.observacion-card', ['obs' => $obs])
                             @endforeach
                         </div>
                     </div>
@@ -166,35 +143,39 @@
         @endforeach
     </div>
 
-    <!-- Acciones Finales Paso 3 -->
+    <!-- Acciones finales -->
     <footer class="ui-actions-footer">
         <button type="button" class="ui-btn ui-btn-outline" wire:click="irAPaso(2)">
-            <i class="fas fa-arrow-left"></i> Modificar Datos Básicos
+            <i class="fas fa-arrow-left"></i> Datos básicos
         </button>
-        <button type="button" class="ui-btn ui-btn-success" wire:click="guardarInventario">
+        <button type="button" class="ui-btn ui-btn-success" wire:click="guardarInventario" wire:loading.attr="disabled" wire:target="guardarInventario">
             <span wire:loading.remove wire:target="guardarInventario">
-                <i class="fas fa-save"></i> Guardar Inventario Completo
+                <i class="fas fa-save"></i> {{ $inventarioId ? 'Guardar cambios' : 'Guardar inventario completo' }}
             </span>
             <span wire:loading wire:target="guardarInventario">
-                <i class="fas fa-circle-notch fa-spin"></i> Guardando información...
+                <i class="fas fa-circle-notch fa-spin"></i> Guardando...
             </span>
         </button>
     </footer>
 
-    <!-- MODAL DE OBSERVACIONES / EVIDENCIAS -->
+    @if($errors->any())
+        <div class="ui-alert-notice mt-3">
+            <i class="fas fa-exclamation-circle text-danger"></i>
+            Hay {{ $errors->count() }} {{ $errors->count() === 1 ? 'campo' : 'campos' }} por revisar. Están marcados en rojo.
+        </div>
+    @endif
+
+    <!-- Modal de observación -->
     @if($observacionesModal)
+        @php $tituloSeccion = collect($secciones)->firstWhere('key', $observacionSeccion)['titulo'] ?? null; @endphp
         <div class="ui-modal-overlay">
             <div class="ui-modal-card">
                 <div class="ui-modal-header">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="ui-modal-icon-badge">
-                            <i class="fas fa-camera"></i>
-                        </span>
+                        <span class="ui-modal-icon-badge"><i class="fas fa-camera"></i></span>
                         <div>
-                            <h5 class="ui-modal-title">
-                                {{ $observacionTipo === 'general' ? 'Novedad General' : 'Novedad: ' . $observacionHabitacionNombre }}
-                            </h5>
-                            <span class="ui-modal-subtitle">Adjunta una descripción y foto de respaldo</span>
+                            <h5 class="ui-modal-title">{{ $tituloSeccion ? 'Novedad: ' . $tituloSeccion : 'Novedad general' }}</h5>
+                            <span class="ui-modal-subtitle">Describe la novedad y, si puedes, adjunta una foto</span>
                         </div>
                     </div>
                     <button type="button" class="ui-modal-close" wire:click="cerrarObservacionesModal">
@@ -204,32 +185,26 @@
 
                 <div class="ui-modal-body">
                     <div class="ui-field-group mb-3">
-                        <label class="ui-label">Descripción de la observación <span class="ui-required">*</span></label>
-                        <textarea class="ui-textarea" 
-                                  wire:model.defer="observacionTexto" 
-                                  rows="3" 
+                        <label class="ui-label" for="observacion-texto">Descripción <span class="ui-required">*</span></label>
+                        <textarea id="observacion-texto" class="ui-textarea" wire:model.defer="observacionTexto" rows="3"
                                   placeholder="Detalla el daño, rayón, faltante o novedad encontrada..."></textarea>
+                        @error('observacionTexto') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="ui-field-group mb-2">
                         <label class="ui-label">Foto de evidencia (opcional)</label>
                         <div class="ui-file-upload-box">
-                            <input type="file" 
-                                   id="input-evidencia-file" 
-                                   wire:model="observacionImagen" 
-                                   accept="image/*" 
-                                   class="ui-file-input">
-                            
+                            <input type="file" id="input-evidencia-file" wire:model="observacionImagen" accept="image/*" capture="environment" class="ui-file-input">
                             <label for="input-evidencia-file" class="ui-file-label">
                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2 text-primary"></i>
-                                <span>Haz clic para seleccionar o tomar una fotografía</span>
-                                <small class="text-muted">JPG, PNG o WEBP</small>
+                                <span>Toma o selecciona una fotografía</span>
+                                <small class="text-muted">La foto necesita conexión a internet para subirse</small>
                             </label>
-
                             <div wire:loading wire:target="observacionImagen" class="ui-upload-loading">
-                                <i class="fas fa-spinner fa-spin mr-2"></i> Cargando imagen...
+                                <i class="fas fa-spinner fa-spin mr-2"></i> Subiendo imagen...
                             </div>
                         </div>
+                        @error('observacionImagen') <span class="ui-error-text">{{ $message }}</span> @enderror
 
                         @if($observacionImagen)
                             <div class="ui-image-preview mt-2">
@@ -243,11 +218,9 @@
                 </div>
 
                 <div class="ui-modal-footer">
-                    <button type="button" class="ui-btn ui-btn-outline" wire:click="cerrarObservacionesModal">
-                        Cancelar
-                    </button>
-                    <button type="button" class="ui-btn ui-btn-primary" wire:click="guardarObservacion">
-                        <i class="fas fa-check"></i> Agregar Observación
+                    <button type="button" class="ui-btn ui-btn-outline" wire:click="cerrarObservacionesModal">Cancelar</button>
+                    <button type="button" class="ui-btn ui-btn-primary" wire:click="guardarObservacion" wire:loading.attr="disabled" wire:target="guardarObservacion, observacionImagen">
+                        <i class="fas fa-check"></i> Agregar observación
                     </button>
                 </div>
             </div>

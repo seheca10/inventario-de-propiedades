@@ -67,7 +67,8 @@ class Table extends Component
             }))
             ->when($this->status,   fn ($q) => $q->where('status',   $this->status))
             ->when($this->priority, fn ($q) => $q->where('priority', $this->priority))
-            ->orderBy($this->sortField, $this->sortDir);
+            ->orderBy($this->sortField, $this->sortDir)
+            ->orderBy('id', 'desc'); // desempate estable para la paginación
 
         // Conteos para el semáforo
         $counts = [

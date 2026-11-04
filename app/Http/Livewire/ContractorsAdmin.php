@@ -92,7 +92,7 @@ class ContractorsAdmin extends Component
     public function render()
     {
         return view('livewire.contractors-admin', [
-            'contractors' => Contractor::paginate(10),
+            'contractors' => Contractor::orderBy('name')->orderBy('id')->paginate(10),
         ]);
     }
 }

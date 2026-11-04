@@ -2,125 +2,54 @@
 
 namespace App\Http\Livewire;
 
-use App\Models\Inventario;
-use App\Models\Propiedad;
-use App\Models\Habitacion;
-use App\Models\BanoAdicional;
-use App\Models\InventoryTemplate;
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
 use App\Models\Condominio;
-use App\Models\ObservacionAdicional;
-use App\Models\ObservacionAdicionalHabitacion;
+use App\Models\Inventario;
+use App\Models\InventarioBorrador;
+use App\Models\InventoryTemplate;
+use App\Services\Inventarios\InventarioFormulario;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithFileUploads;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 
+/**
+ * Diligenciamiento de inventarios en campo (nuevo y edición).
+ *
+ * Pensado para condiciones de campo: internet intermitente, cortes de luz o un
+ * dispositivo que se daña.
+ *  - Borrador en el servidor (inventario_borradores): se guarda al cambiar de
+ *    paso, al marcar estados, al agregar observaciones y cada 20 s. Se retoma
+ *    desde la lista "Inventarios en curso", incluso desde otro dispositivo.
+ *  - Respaldo en el dispositivo (localStorage, ver la vista): si se cae la
+ *    conexión, el navegador conserva lo digitado y al volver lo reenvía con
+ *    restaurarDesdeDispositivo().
+ *
+ * La estructura, validación y guardado los define InventarioFormulario.
+ */
 class DiligenciarInventario extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
+
+    private const SEGUNDOS_ENTRE_AUTOGUARDADOS = 5;
 
     public $paso = 1;
+    public $inventarioId = null;
+    public $borradorId = null;
     public $plantillaId = null;
-    public $plantilla = null;
-    public $condominios = [];
-    
-    public $inventario = [
-        'tipo_de_propiedad' => '',
-        'fecha' => '',
-        'condominio' => '',
-        'numero_contrato' => '',
-        'arrendatario' => '',
-        'nombre_asesor' => '',
-        'direccion' => 'Anillo Vial Km 12 / Anillo vial Km 8',
-        'garaje' => 'No',
-        'deposito' => 'No',
-        'inmueble' => '',
-        'alcobas' => '',
-        'banos' => '',
-        'patio' => 'No',
-        'jardin' => 'No',
-        'metros' => '',
-        'tipo_de_contrato' => 'Arrendamiento',
-        'fmi' => '',
-        'numero_identificacion_arrendatario' => '',
-        'corre_electronico_arrendatario' => '',
-        'torre' => '',
-        'numero_apartamento' => '',
-        'numero_inmueble' => '',
-        'alcoba_de_servicio' => 'No',
-        'bano_de_servicio' => 'No',
-        'sala_de_tv' => 'No',
-        'aires_acondicinados' => '',
-        'controles_aires_acondicinados' => '',
-        'ventiladores' => '',
-        'calentador_de_agua' => 'No',
-        'calentador_de_gas' => 'No',
-        'numero_de_llaves' => '',
-        'numero_de_llaves_depositos' => '',
-        'numero_de_llaves_habitaciones' => '',
-        'lectura_medidor_luz' => '',
-        'lectura_medidor_agua' => '',
-        'lectura_medidor_gas' => '',
-        'evidencia_lectura_medidor_luz' => null,
-        'evidencia_lectura_medidor_agua' => null,
-        'evidencia_lectura_medidor_gas' => null,
-    ];
-    
+
+    // Estado del formulario (ver InventarioFormulario)
+    public $inventario = [];
     public $secciones = [];
-    public $valoresCampos = [];
-    public $plantillasDisponibles = [];
-    
-    // Observaciones
+    public $valores = [];
+    public $observaciones = [];
+
+    public $ultimoGuardado = null;
+
+    // Modal de observaciones
     public $observacionesModal = false;
-    public $observacionTipo = 'general';
-    public $observacionHabitacionId = null;
-    public $observacionHabitacionNombre = '';
+    public $observacionSeccion = null;
     public $observacionTexto = '';
     public $observacionImagen = null;
-    public $observacionesAgregadas = [];
-    
-    // Reglas de validación Paso 2
-    protected $rules = [
-        'inventario.fecha' => 'required|date',
-        'inventario.tipo_de_propiedad' => 'required|string|max:100',
-        'inventario.numero_contrato' => 'required|string|max:100',
-        'inventario.tipo_de_contrato' => 'required|string',
-        'inventario.fmi' => 'required|string|max:100',
-        'inventario.arrendatario' => 'required|string|min:3|max:255',
-        'inventario.numero_identificacion_arrendatario' => 'required|string|max:50',
-        'inventario.corre_electronico_arrendatario' => 'required|email|max:255',
-        'inventario.inmueble' => 'required|string|max:150',
-        'inventario.condominio' => 'required|string|max:150',
-        'inventario.direccion' => 'required|string|max:255',
-        'inventario.numero_inmueble' => 'required|string|max:100',
-        'inventario.torre' => 'required|string|max:50',
-        'inventario.numero_apartamento' => 'required|string|max:50',
-        'inventario.garaje' => 'required|in:Sí,No',
-        'inventario.deposito' => 'required|in:Sí,No',
-        'inventario.metros' => 'required|numeric|min:0',
-        'inventario.alcobas' => 'required|integer|min:0',
-        'inventario.banos' => 'required|integer|min:0',
-        'inventario.patio' => 'required|in:Sí,No',
-        'inventario.jardin' => 'required|in:Sí,No',
-        'inventario.sala_de_tv' => 'nullable|in:Sí,No',
-        'inventario.alcoba_de_servicio' => 'required|in:Sí,No',
-        'inventario.bano_de_servicio' => 'required|in:Sí,No',
-        'inventario.calentador_de_agua' => 'required|in:Sí,No',
-        'inventario.calentador_de_gas' => 'required|in:Sí,No',
-        'inventario.aires_acondicinados' => 'required|integer|min:0',
-        'inventario.controles_aires_acondicinados' => 'required|integer|min:0',
-        'inventario.ventiladores' => 'required|integer|min:0',
-        'inventario.numero_de_llaves' => 'required|integer|min:0',
-        'inventario.numero_de_llaves_depositos' => 'required|integer|min:0',
-        'inventario.numero_de_llaves_habitaciones' => 'required|integer|min:0',
-        'inventario.lectura_medidor_luz' => 'required|string|max:100',
-        'inventario.lectura_medidor_agua' => 'required|string|max:100',
-        'inventario.lectura_medidor_gas' => 'required|string|max:100',
-        'inventario.evidencia_lectura_medidor_luz' => 'nullable',
-        'inventario.evidencia_lectura_medidor_agua' => 'nullable',
-        'inventario.evidencia_lectura_medidor_gas' => 'nullable',
-    ];
 
     protected $validationAttributes = [
         'inventario.numero_contrato' => 'número de contrato',
@@ -129,6 +58,7 @@ class DiligenciarInventario extends Component
         'inventario.arrendatario' => 'arrendatario',
         'inventario.numero_identificacion_arrendatario' => 'identificación del arrendatario',
         'inventario.corre_electronico_arrendatario' => 'correo electrónico',
+        'inventario.nombre_asesor' => 'asesor',
         'inventario.inmueble' => 'inmueble',
         'inventario.condominio' => 'condominio',
         'inventario.direccion' => 'dirección',
@@ -144,9 +74,9 @@ class DiligenciarInventario extends Component
         'inventario.numero_de_llaves' => 'número de llaves generales',
         'inventario.numero_de_llaves_depositos' => 'número de llaves de depósitos',
         'inventario.numero_de_llaves_habitaciones' => 'número de llaves de habitaciones',
-        'inventario.lectura_medidor_luz' => 'lectura de medidor de luz',
-        'inventario.lectura_medidor_agua' => 'lectura de medidor de agua',
-        'inventario.lectura_medidor_gas' => 'lectura de medidor de gas',
+        'inventario.lectura_medidor_luz' => 'lectura del medidor de luz',
+        'inventario.lectura_medidor_agua' => 'lectura del medidor de agua',
+        'inventario.lectura_medidor_gas' => 'lectura del medidor de gas',
     ];
 
     protected $messages = [
@@ -154,76 +84,163 @@ class DiligenciarInventario extends Component
         'email' => 'El campo :attribute debe ser un correo válido.',
         'numeric' => 'El campo :attribute debe ser numérico.',
         'integer' => 'El campo :attribute debe ser un número entero.',
+        'in' => 'Selecciona una opción válida para :attribute.',
     ];
 
-    public function mount()
+    public function mount($inventarioId = null, $borrador = null): void
     {
-        $this->cargarPlantillasDisponibles();
-        $this->inventario['fecha'] = date('Y-m-d');
-        $this->inventario['nombre_asesor'] = Auth::user()->name ?? '';
-        $this->inventario['direccion'] = 'Anillo Vial Km 12 / Anillo vial Km 8';
-        $this->condominios = Condominio::orderBy('nombre')->get();
-        $this->observacionesAgregadas = [];
+        if ($inventarioId) {
+            $this->iniciarEdicion($this->authorizeInventarioEdit($inventarioId));
+
+            return;
+        }
+
+        if ($borrador) {
+            $this->cargarBorrador($this->borradorPropio($borrador));
+        }
     }
 
-    protected function cargarPlantillasDisponibles(): void
-    {
-        $this->plantillasDisponibles = InventoryTemplate::with('items')->orderBy('nombre')->get();
-    }
+    // =========================================================================
+    // Navegación
+    // =========================================================================
 
     public function seleccionarPlantilla($plantillaId): void
     {
-        $this->plantillaId = $plantillaId;
-        $this->plantilla = InventoryTemplate::with('items')->findOrFail($plantillaId);
-        $this->secciones = $this->agruparItemsPorArea($this->plantilla->items);
-        $this->inicializarValoresCampos();
-        
-        $this->inventario['tipo_de_propiedad'] = $this->plantilla->tipo_de_propiedad;
-        $this->inventario['alcobas'] = $this->plantilla->numero_habitaciones ?? '';
-        $this->inventario['banos'] = $this->plantilla->numero_banos ?? '';
-        
+        if ($this->borradorId) {
+            return; // Ya hay un inventario en curso con otra plantilla.
+        }
+
+        $plantilla = InventoryTemplate::findOrFail($plantillaId);
+
+        $this->aplicarEstado($this->formulario()->desdePlantilla($plantilla, Auth::user()));
+        $this->plantillaId = $plantilla->id;
         $this->paso = 2;
+
+        // Desde aquí el inventario existe como borrador y se puede retomar.
+        $this->crearBorrador(null);
     }
 
     public function irAPaso($paso): void
     {
-        if ($paso >= 2 && !$this->plantillaId) {
-            $this->dispatchBrowserEvent('notify', ['message' => 'Debe seleccionar una plantilla base primero', 'type' => 'warning']);
+        $paso = (int) $paso;
+
+        if ($paso < 2 || $paso > 3 || ! $this->borradorId) {
             return;
         }
 
-        if ($paso == 3) {
-            $this->validate();
+        if ($paso === 3) {
+            $this->autoguardar(true); // guardar antes de validar: lo digitado no se pierde aunque falte algo
+            $this->validate($this->formulario()->reglasGenerales());
         }
 
         $this->paso = $paso;
+        $this->autoguardar(true);
     }
 
-    public function tieneObservacionesRequeridas(): bool
+    // =========================================================================
+    // Guardado progresivo
+    // =========================================================================
+
+    /**
+     * Guarda el borrador en el servidor. Lo llama wire:poll cada 20 s (que de
+     * paso envía lo digitado en campos diferidos) y cada acción relevante.
+     */
+    public function autoguardar(bool $forzar = false): void
     {
-        foreach ($this->valoresCampos as $valor) {
-            if ($valor === 'Malo') return true;
+        if (! $this->borradorId) {
+            return;
         }
-        return false;
+
+        $borrador = $this->borradorPropio($this->borradorId);
+
+        if (! $forzar && $borrador->updated_at && $borrador->updated_at->diffInSeconds(now()) < self::SEGUNDOS_ENTRE_AUTOGUARDADOS) {
+            return;
+        }
+
+        // updated_at explícito: marca el momento del guardado aunque nada haya cambiado.
+        $borrador->forceFill(['paso' => $this->paso, 'estado' => $this->estadoActual(), 'updated_at' => now()])->save();
+        $this->ultimoGuardado = $borrador->updated_at->toIso8601String();
     }
 
-    public function abrirObservacionGeneral(): void
+    public function updatedValores(): void
     {
-        $this->observacionTipo = 'general';
-        $this->observacionHabitacionId = null;
-        $this->observacionHabitacionNombre = '';
-        $this->observacionTexto = '';
-        $this->observacionImagen = null;
-        $this->observacionesModal = true;
+        $this->autoguardar();
     }
 
-    public function abrirObservacionHabitacion($seccionId, $titulo): void
+    /**
+     * Recibe lo que el navegador conservó mientras no había conexión y lo aplica
+     * sobre el estado actual. Solo acepta campos que existen en el formulario y
+     * valores válidos; lo demás se ignora.
+     *
+     * @param  array<string, mixed>  $respaldo  ['inventario.arrendatario' => '...', 'valores.s3.puerta' => 'Malo']
+     */
+    public function restaurarDesdeDispositivo(array $respaldo): void
     {
-        $this->observacionTipo = 'habitacion';
-        $this->observacionHabitacionId = $seccionId;
-        $this->observacionHabitacionNombre = $titulo;
+        if (! $this->borradorId) {
+            return;
+        }
+
+        $camposPorSeccion = array_column($this->secciones, 'campos', 'key');
+        $aplicados = 0;
+
+        foreach ($respaldo as $ruta => $valor) {
+            $partes = explode('.', (string) $ruta);
+            $valor = is_scalar($valor) ? (string) $valor : null;
+
+            if ($valor === null) {
+                continue;
+            }
+
+            if (count($partes) === 2 && $partes[0] === 'inventario' && array_key_exists($partes[1], InventarioFormulario::CAMPOS_GENERALES)) {
+                $this->inventario[$partes[1]] = mb_substr($valor, 0, 255);
+                $aplicados++;
+                continue;
+            }
+
+            if (count($partes) === 3 && $partes[0] === 'valores' && in_array($partes[2], $camposPorSeccion[$partes[1]] ?? [], true)) {
+                $esTexto = in_array($partes[2], InventarioFormulario::CAMPOS_TEXTO, true);
+
+                if ($esTexto || in_array($valor, InventarioFormulario::ESTADOS, true)) {
+                    $this->valores[$partes[1]][$partes[2]] = $esTexto ? mb_substr($valor, 0, 255) : $valor;
+                    $aplicados++;
+                }
+            }
+        }
+
+        $this->autoguardar(true);
+
+        if ($aplicados > 0) {
+            $this->dispatchBrowserEvent('notify', ['type' => 'success', 'message' => 'Se sincronizaron los cambios hechos sin conexión.']);
+        }
+    }
+
+    /**
+     * Guarda y sale; el inventario queda en "Inventarios en curso".
+     */
+    public function continuarDespues()
+    {
+        $this->autoguardar(true);
+        session()->flash('success', 'Progreso guardado. Retómalo desde "Diligenciar inventario" → Inventarios en curso.');
+
+        return redirect()->route('inventarios.index');
+    }
+
+    public function descartarBorrador($borradorId): void
+    {
+        $this->borradorPropio($borradorId)->delete();
+        $this->dispatchBrowserEvent('inventario-respaldo-limpiar', ['borradorId' => (int) $borradorId]);
+    }
+
+    // =========================================================================
+    // Observaciones
+    // =========================================================================
+
+    public function abrirObservacion($seccionKey = null): void
+    {
+        $this->observacionSeccion = $seccionKey ?: null;
         $this->observacionTexto = '';
         $this->observacionImagen = null;
+        $this->resetErrorBag(['observacionTexto', 'observacionImagen']);
         $this->observacionesModal = true;
     }
 
@@ -236,293 +253,165 @@ class DiligenciarInventario extends Component
 
     public function guardarObservacion(): void
     {
-        if (empty(trim($this->observacionTexto))) {
-            $this->dispatchBrowserEvent('notify', ['message' => 'Debes escribir una observación', 'type' => 'warning']);
-            return;
-        }
+        $this->validate([
+            'observacionTexto' => 'required|string|max:2000',
+            'observacionImagen' => 'nullable|image|max:8192',
+        ], [
+            'observacionTexto.required' => 'Describe la novedad encontrada.',
+            'observacionImagen.image' => 'La evidencia debe ser una imagen.',
+            'observacionImagen.max' => 'La imagen no puede superar 8 MB.',
+        ]);
 
-        $clave = $this->observacionTipo === 'general' ? 'general' : 'habitacion_' . $this->observacionHabitacionId;
+        $titulos = array_column($this->secciones, 'titulo', 'key');
+        $seccion = isset($titulos[$this->observacionSeccion]) ? $this->observacionSeccion : null;
 
-        if (!isset($this->observacionesAgregadas[$clave])) {
-            $this->observacionesAgregadas[$clave] = [];
-        }
-
-        $this->observacionesAgregadas[$clave][] = [
-            'texto' => $this->observacionTexto,
+        $this->observaciones[] = [
+            'id' => null,
+            'origen' => $seccion ? 'propiedad' : 'inventario',
+            'seccion' => $seccion,
+            'seccion_titulo' => $seccion ? $titulos[$seccion] : 'General',
+            'texto' => trim($this->observacionTexto),
             'imagen' => $this->observacionImagen ? $this->observacionImagen->store('observaciones', 'public') : null,
-            'timestamp' => now()->format('Y-m-d H:i'),
-            'tipo' => $this->observacionTipo,
-            'habitacion_nombre' => $this->observacionHabitacionNombre,
+            'registrada' => now()->format('Y-m-d H:i'),
         ];
 
-        $this->dispatchBrowserEvent('notify', ['message' => 'Observación agregada correctamente', 'type' => 'success']);
         $this->cerrarObservacionesModal();
+        $this->autoguardar(true);
+        $this->dispatchBrowserEvent('notify', ['type' => 'success', 'message' => 'Observación agregada.']);
     }
 
-    public function eliminarObservacion($clave, $index): void
+    public function eliminarObservacion($indice): void
     {
-        if (isset($this->observacionesAgregadas[$clave][$index])) {
-            unset($this->observacionesAgregadas[$clave][$index]);
-            $this->observacionesAgregadas[$clave] = array_values($this->observacionesAgregadas[$clave]);
-            $this->dispatchBrowserEvent('notify', ['message' => 'Observación eliminada', 'type' => 'info']);
+        if (isset($this->observaciones[$indice])) {
+            unset($this->observaciones[$indice]);
+            $this->observaciones = array_values($this->observaciones);
+            $this->autoguardar(true);
         }
     }
 
-    protected function agruparItemsPorArea($items): array
+    public function tieneEstadosMalos(): bool
     {
-        $secciones = [];
-        $areas = [];
-        
-        foreach ($items as $item) {
-            $key = $item->area_tipo . '_' . $item->area_nombre;
-            
-            if (!isset($areas[$key])) {
-                $areas[$key] = [
-                    'id' => 'sec_' . uniqid(),
-                    'area_tipo' => $item->area_tipo,
-                    'titulo' => $item->area_nombre,
-                    'campos' => [],
-                    'orden' => $item->orden ?? count($areas),
-                ];
-            }
-            
-            $areas[$key]['campos'][$item->campo] = [
-                'nombre' => $this->formatNombreCampo($item->campo),
-                'valor' => $item->valor_predeterminado ?? 'Bueno',
-                'obligatorio' => $item->campo !== 'otros',
-            ];
-        }
-        
-        usort($areas, fn($a, $b) => $a['orden'] - $b['orden']);
-        
-        foreach ($areas as $area) {
-            unset($area['orden']);
-            $secciones[] = $area;
-        }
-        
-        return $secciones;
-    }
-
-    protected function inicializarValoresCampos(): void
-    {
-        $this->valoresCampos = [];
-        foreach ($this->secciones as $seccion) {
-            foreach ($seccion['campos'] as $campoKey => $campo) {
-                $this->valoresCampos[$campoKey] = $campo['valor'] ?? 'Bueno';
-            }
-        }
-    }
-
-    public function formatNombreCampo(string $campo): string
-    {
-        $nombre = ucwords(str_replace('_', ' ', $campo));
-        return str_replace('N A', 'N/A', $nombre);
-    }
-
-    /**
-     * Valida los campos de inspección del Paso 3
-     */
-    protected function validarCamposInspeccion(): void
-    {
-        $reglasInspeccion = [];
-        $mensajesInspeccion = [];
-
-        foreach ($this->secciones as $seccion) {
-            foreach ($seccion['campos'] as $campoKey => $campo) {
-                $reglasInspeccion["valoresCampos.{$campoKey}"] = 'required|in:Bueno,Regular,Malo,N/A';
-                $mensajesInspeccion["valoresCampos.{$campoKey}.required"] = "El estado de '{$campo['nombre']}' es obligatorio.";
+        foreach ($this->valores as $campos) {
+            if (in_array('Malo', $campos, true)) {
+                return true;
             }
         }
 
+        return false;
+    }
+
+    // =========================================================================
+    // Guardado final
+    // =========================================================================
+
+    public function guardarInventario()
+    {
+        $this->autoguardar(true);
+
+        $formulario = $this->formulario();
+        [$reglasInspeccion, $mensajesInspeccion] = $formulario->reglasInspeccion($this->estadoActual());
+
+        $this->validate($formulario->reglasGenerales());
         $this->validate($reglasInspeccion, $mensajesInspeccion);
-    }
 
-    /**
-     * Guardado completo con transacciones y llaves foráneas correctas
-     */
-    public function guardarInventario(): void
-    {
-        // 1. Validar Paso 2 y Paso 3
-        $this->validate();
-        $this->validarCamposInspeccion();
+        $existente = $this->inventarioId ? $this->authorizeInventarioEdit($this->inventarioId) : null;
 
-        try {
-            DB::beginTransaction();
+        $inventario = $formulario->guardar($this->estadoActual(), Auth::user(), $existente, $this->plantillaId);
 
-            // 2. Crear Inventario
-            $this->inventario['user_id'] = Auth::id();
-            $inventario = Inventario::create(['estado' => 1] + $this->inventario);
-
-            // 3. Crear Propiedad principal con mapeo seguro
-            $datosPropiedad = $this->prepararDatosPropiedad($inventario->id);
-            $propiedad = Propiedad::create($datosPropiedad);
-
-            // 4. Crear Habitaciones (vinculadas a propiedad_id)
-            $this->crearHabitaciones($propiedad->id);
-
-            // 5. Crear Baños Adicionales (vinculados a propiedad_id)
-            $this->crearBanosAdicionales($propiedad->id);
-
-            // 6. Guardar Observaciones generales (vinculadas a inventario_id)
-            $this->guardarObservacionesGenerales($inventario->id);
-
-            // 7. Guardar Observaciones de habitaciones (vinculadas a propiedad_id)
-            $this->guardarObservacionesHabitaciones($propiedad->id);
-
-            DB::commit();
-
-            session()->flash('message', 'Inventario guardado exitosamente.');
-            $this->dispatchBrowserEvent('notify', ['message' => 'Inventario guardado correctamente', 'type' => 'success']);
-            $this->dispatchBrowserEvent('redirect', ['url' => route('inventarios.index')]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error al guardar inventario: ' . $e->getMessage() . ' en línea ' . $e->getLine());
-            $this->dispatchBrowserEvent('notify', [
-                'message' => 'Error al guardar el inventario: ' . $e->getMessage(),
-                'type' => 'error'
-            ]);
-        }
-    }
-
-    /**
-     * Mapea de forma segura los campos de la tabla `propiedads`
-     */
-    protected function prepararDatosPropiedad(int $inventarioId): array
-    {
-        // Columnas definidas en la migración de `propiedads`
-        $columnasPropiedad = [
-            'puerta_principal', 'cerradura_puerta', 'otras_puertas', 'ventana', 'pisos', 'paredes', 'techos',
-            'tomas_electricas', 'interruptores', 'lamparas', 'timbre', 'persianas', 'tipo_material_persianas',
-            'escaleras', 'otros', 'citofonos', 'rosetas', 'caja_de_fusibles',
-            // Sala, Comedor y Hall
-            'puerta_hall', 'ventana_hall', 'cortinas_hall', 'pisos_hall', 'paredes_hall', 'techos_hall',
-            'tomas_electricas_hall', 'interruptores_hall', 'lamparas_hall', 'bombillos_hall', 'muebles_hall',
-            'ventiladores_de_techo_hall', 'anjeos_hall', 'aires_acondicionados_hall', 'otros_hall',
-            'iluminacion_balcon', 'vidrio_balcon', 'baranda_balcon', 'piso_balcon', 'paredes_balcon', 'detecto_de_humo_hall',
-            // Cocina
-            'puerta_cocina', 'ventana_cocina', 'cortinas_cocina', 'paredes_cocina', 'pisos_cocina', 'techos_cocina',
-            'tomas_electricas_cocina', 'lamparas_cocina', 'bombillos_cocina', 'interruptores_cocina',
-            'instalacion_gas_cocina', 'lavaplatos_cocina', 'grifeteria_cocina', 'estufa_cocina', 'horno_cocina',
-            'meson_cocina', 'muebles_cocina', 'puertas_muebles_cocina', 'cerraduras_muebles_cocina',
-            'llaves_muebles_cocina', 'cajones_muebles_cocina', 'entrepanos_muebles_cocina', 'calentador_cocina',
-            'campana_extractora_cocina', 'otros_cocina',
-            // Alcoba Principal
-            'puerta_alcoba_principal', 'cerradura_alcoba_principal', 'llaves_alcoba_principal', 'ventana_alcoba_principal',
-            'cortinas_alcoba_principal', 'pisos_alcoba_principal', 'paredes_alcoba_principal', 'techos_alcoba_principal',
-            'tomas_electricas_alcoba_principal', 'interruptores_alcoba_principal', 'lamparas_alcoba_principal',
-            'bombillos_alcoba_principal', 'closet_alcoba_principal', 'puertas_alcoba_principal', 'ventiladores_alcoba_principal',
-            // Baño Principal
-            'puerta_bano_principal', 'ventana_bano_principal', 'lavamanos_bano_principal', 'meson_bano_principal',
-            'mueble_bano_principal', 'sanitario_bano_principal', 'toallero_bano_principal', 'jabonera_bano_principal',
-            'cepillero_bano_principal', 'espejos_bano_principal', 'paredes_bano_principal', 'techos_bano_principal',
-            'lamparas_bano_principal', 'interruptores_bano_principal', 'bombillos_bano_principal',
-            'soporte_papel_higienico_bano_principal', 'portavasos_bano_principal', 'ducha_bano_principal',
-            'divisiones_bano_principal', 'otros_bano_principal'
-        ];
-
-        $datos = ['inventario_id' => $inventarioId];
-
-        foreach ($columnasPropiedad as $columna) {
-            $datos[$columna] = $this->valoresCampos[$columna] ?? 'Bueno';
+        if ($this->borradorId) {
+            $this->borradorPropio($this->borradorId)->delete();
         }
 
-        // Caso especial de texto no nulo en la migración
-        if (!isset($datos['tipo_material_persianas']) || empty($datos['tipo_material_persianas'])) {
-            $datos['tipo_material_persianas'] = 'N/A';
-        }
+        $this->dispatchBrowserEvent('inventario-respaldo-limpiar', ['borradorId' => (int) $this->borradorId]);
+        session()->flash('success', $existente
+            ? 'Inventario actualizado correctamente.'
+            : 'Inventario guardado. Ya puedes generar el documento para firmas.');
 
-        return $datos;
-    }
-
-    /**
-     * Guarda habitaciones con propiedad_id y columnas exactas
-     */
-    protected function crearHabitaciones(int $propiedadId): void
-    {
-        $columnasHabitacion = [
-            'puerta', 'cerradura', 'llaves', 'ventana', 'vidrio', 'rieles', 'cortinas', 'rejas',
-            'pisos', 'paredes', 'techos', 'aires_acondicionados', 'ventiladores', 'anjeos',
-            'tomacorrientes', 'tomas_television', 'interruptores', 'rosetas', 'lamparas', 'bombillos',
-            'guarda_escobas', 'closet', 'entrepanos', 'puertas', 'cajones'
-        ];
-
-        $habitaciones = array_filter($this->secciones, function($seccion) {
-            return in_array($seccion['area_tipo'], ['habitacion']) || 
-                   str_contains($seccion['titulo'], 'Habitación') || 
-                   (str_contains($seccion['titulo'], 'Alcoba') && !str_contains($seccion['titulo'], 'Principal'));
-        });
-
-        foreach ($habitaciones as $seccion) {
-            $datosHabitacion = ['propiedad_id' => $propiedadId];
-
-            foreach ($columnasHabitacion as $col) {
-                $datosHabitacion[$col] = $this->valoresCampos[$col] ?? ($seccion['campos'][$col]['valor'] ?? 'Bueno');
-            }
-
-            Habitacion::create($datosHabitacion);
-        }
-    }
-
-    /**
-     * Guarda baños adicionales con propiedad_id y nombre
-     */
-    protected function crearBanosAdicionales(int $propiedadId): void
-    {
-        $columnasBano = [
-            'puerta', 'cerradura', 'llaves', 'ventana', 'lavamanos', 'meson', 'mueble', 'puertas',
-            'cerraduras', 'gabinete', 'entrepanos', 'sanitario', 'toallero', 'jabonera', 'cepillero',
-            'espejos', 'paredes', 'techos', 'lamparas', 'interruptores', 'bombillos',
-            'soporte_papel_higienico', 'rejillas_desague', 'portavasos', 'ducha', 'divisiones', 'otros'
-        ];
-
-        $banos = array_filter($this->secciones, function($seccion) {
-            return $seccion['area_tipo'] === 'bano' && !str_contains($seccion['titulo'], 'Principal');
-        });
-
-        foreach ($banos as $seccion) {
-            $datosBano = [
-                'propiedad_id' => $propiedadId,
-                'nombre' => $seccion['titulo'],
-            ];
-
-            foreach ($columnasBano as $col) {
-                $datosBano[$col] = $this->valoresCampos[$col] ?? ($seccion['campos'][$col]['valor'] ?? 'Bueno');
-            }
-
-            BanoAdicional::create($datosBano);
-        }
-    }
-
-    protected function guardarObservacionesGenerales(int $inventarioId): void
-    {
-        $observaciones = $this->observacionesAgregadas['general'] ?? [];
-        foreach ($observaciones as $obs) {
-            ObservacionAdicional::create([
-                'inventario_id' => $inventarioId,
-                'observaciones' => $obs['texto'],
-                'imagen_evidencia' => $obs['imagen'],
-            ]);
-        }
-    }
-
-    protected function guardarObservacionesHabitaciones(int $propiedadId): void
-    {
-        foreach ($this->observacionesAgregadas as $clave => $observaciones) {
-            if (strpos($clave, 'habitacion_') === 0) {
-                foreach ($observaciones as $obs) {
-                    ObservacionAdicionalHabitacion::create([
-                        'propiedad_id' => $propiedadId,
-                        'observaciones' => $obs['texto'],
-                        'imagen_evidencia' => $obs['imagen'],
-                    ]);
-                }
-            }
-        }
+        return redirect()->route('inventarios.index')->with('inventario_guardado', $inventario->id);
     }
 
     public function render()
     {
-        return view('livewire.diligenciar-inventario');
+        return view('livewire.diligenciar-inventario', [
+            'plantillasDisponibles' => (int) $this->paso === 1 ? InventoryTemplate::with('condominio')->orderBy('nombre')->get() : collect(),
+            'borradores' => (int) $this->paso === 1
+                ? InventarioBorrador::where('user_id', Auth::id())->whereNull('inventario_id')->latest('updated_at')->get()
+                : collect(),
+            'condominios' => (int) $this->paso === 2 ? Condominio::orderBy('nombre')->get(['id', 'nombre']) : collect(),
+        ]);
+    }
+
+    // =========================================================================
+    // Internos
+    // =========================================================================
+
+    private function iniciarEdicion(Inventario $inventario): void
+    {
+        $this->inventarioId = $inventario->id;
+        $this->plantillaId = $inventario->plantilla_id;
+
+        // Si quedó una edición a medias de este mismo usuario, se retoma.
+        $borrador = InventarioBorrador::where('user_id', Auth::id())->where('inventario_id', $inventario->id)->latest('updated_at')->first();
+
+        if ($borrador) {
+            $this->cargarBorrador($borrador);
+
+            return;
+        }
+
+        $this->aplicarEstado($this->formulario()->desdeInventario($inventario));
+        $this->paso = 2;
+        $this->crearBorrador($inventario->id);
+    }
+
+    private function crearBorrador(?int $inventarioId): void
+    {
+        $this->borradorId = InventarioBorrador::create([
+            'user_id' => Auth::id(),
+            'inventario_id' => $inventarioId,
+            'plantilla_id' => $this->plantillaId,
+            'paso' => $this->paso,
+            'estado' => $this->estadoActual(),
+        ])->id;
+
+        $this->ultimoGuardado = now()->toIso8601String();
+    }
+
+    private function cargarBorrador(InventarioBorrador $borrador): void
+    {
+        $this->borradorId = $borrador->id;
+        $this->inventarioId = $borrador->inventario_id ?: $this->inventarioId;
+        $this->plantillaId = $borrador->plantilla_id;
+        $this->paso = max(2, (int) $borrador->paso);
+        $this->ultimoGuardado = $borrador->updated_at?->toIso8601String();
+        $this->aplicarEstado($borrador->estado);
+    }
+
+    private function borradorPropio($borradorId): InventarioBorrador
+    {
+        return InventarioBorrador::where('user_id', Auth::id())->findOrFail((int) $borradorId);
+    }
+
+    private function aplicarEstado(array $estado): void
+    {
+        $this->inventario = $estado['inventario'] ?? [];
+        $this->secciones = $estado['secciones'] ?? [];
+        $this->valores = $estado['valores'] ?? [];
+        $this->observaciones = $estado['observaciones'] ?? [];
+    }
+
+    private function estadoActual(): array
+    {
+        return [
+            'inventario' => $this->inventario,
+            'secciones' => $this->secciones,
+            'valores' => $this->valores,
+            'observaciones' => $this->observaciones,
+        ];
+    }
+
+    private function formulario(): InventarioFormulario
+    {
+        return app(InventarioFormulario::class);
     }
 }
