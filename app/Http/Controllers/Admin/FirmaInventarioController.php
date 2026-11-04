@@ -100,13 +100,14 @@ class FirmaInventarioController extends Controller
 
     public function viewSignedDocument(Inventario $inventario)
     {
-        return view('inventarios.view-document', compact('inventario'));
+        return view('inventarios.view-document', ['inventario' => $this->conRelaciones($inventario), 'paraPdf' => false]);
     }
 
     // ─── Exportar PDF ─────────────────────────────────────────────────────────
     public function exportToPdf(Inventario $inventario)
     {
-        $pdf = Pdf::loadView('inventarios.download-file', compact('inventario'))
+        // paraPdf: las fotos se incrustan desde disco (ver App\Support\DocumentoInventario).
+        $pdf = Pdf::loadView('inventarios.download-file', ['inventario' => $this->conRelaciones($inventario), 'paraPdf' => true])
             ->setPaper('a4', 'portrait');
 
         $filename = sprintf(
@@ -116,5 +117,20 @@ class FirmaInventarioController extends Controller
         );
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Carga de una vez lo que el documento muestra (evita consultas por sección).
+     */
+    private function conRelaciones(Inventario $inventario): Inventario
+    {
+        return $inventario->load([
+            'firma',
+            'observaciones',
+            'seccionesExtra',
+            'propiedad.habitaciones',
+            'propiedad.banosAdicionales',
+            'propiedad.observacionesHabitaciones',
+        ]);
     }
 }

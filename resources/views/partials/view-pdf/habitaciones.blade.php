@@ -6,7 +6,7 @@
 
     @foreach ($inventario->propiedad->habitaciones as $i => $habitacion)
     <thead>
-        <tr><th colspan="12" class="text-center subtitulo">HABITACIÓN N° {{ $i + 1 }}</th></tr>
+        <tr><th colspan="12" class="text-center subtitulo">{{ $habitacion->nombre ? mb_strtoupper($habitacion->nombre) : 'HABITACIÓN N° ' . ($i + 1) }}</th></tr>
     </thead>
     <tbody>
         @php

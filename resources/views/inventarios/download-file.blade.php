@@ -52,10 +52,7 @@
 
                     <td class="font-weight-bold" colspan="3">CONDOMINIO</td>
                     <td colspan="5">
-                        @php
-                            $condominio = App\Models\Condominio::where('id', $inventario->condominio)->first();
-                        @endphp
-                        {{ $condominio->nombre }}
+                        {{ $inventario->nombre_condominio }}
                     </td>
                 </tr>
 
@@ -130,39 +127,8 @@
         </table>
 
 
-        {{-- ENTRADA PRINCIPAL --}}
-        @include('partials.view-pdf.entrada_principal')
-
-
-        {{-- SALA COMEDOR HALL BALCON --}}
-        @include('partials.view-pdf.sala_comedor_hall')
-
-
-        {{-- ALCOBA PRINCIPAL --}}
-        @include('partials.view-pdf.alcoba_principal')
-
-
-        {{-- BAÑO ALCOBA PRINCIPAL --}}
-        @include('partials.view-pdf.bano_principal')
-
-
-        {{-- COCINA --}}
-        @include('partials.view-pdf.cocina')
-
-
-        {{-- OBSERVACIONES --}}
-        @if (optional($inventario->propiedad)->observaciones?->count() > 0)
-
-            @include('partials.view-pdf.observaciones_propiedad')
-
-        @endif
-
-
-        {{-- OTRAS HABITACIONES --}}
-        @include('partials.view-pdf.habitaciones')
-
-        {{-- BAÑOS ADICIONALES --}}
-        @include('partials.view-pdf.banos_adicionales')
+        {{-- SECCIONES Y OBSERVACIONES (parcial común con la vista HTML) --}}
+        @include('partials.view-pdf.ambientes')
 
 
         {{-- FIRMAS --}}
