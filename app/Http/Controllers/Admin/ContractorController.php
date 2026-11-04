@@ -80,6 +80,8 @@ class ContractorController extends Controller
      */
     public function acceptAssignment(PqrsTicket $ticket, PqrsService $pqrsService)
     {
+        $this->authorize('work', $ticket);
+
         $contractor = Contractor::where('user_id', auth()->id())->firstOrFail();
 
         $pqrsService->acceptAssignment($ticket, $contractor, auth()->id());
@@ -95,6 +97,8 @@ class ContractorController extends Controller
     public function generateQuote(Request $request, $id, PqrsService $pqrsService)
     {
         $ticket     = PqrsTicket::findOrFail($id);
+        $this->authorize('work', $ticket);
+
         $contractor = Contractor::where('user_id', auth()->id())->firstOrFail();
 
         $data = $request->validate([
@@ -116,6 +120,7 @@ class ContractorController extends Controller
     {
         //Actualizar estado del ticket
         $ticket = PqrsTicket::findOrFail($id);
+        $this->authorize('work', $ticket);
 
         //Actualizar estado del ticket
         $ticket->update([
@@ -128,6 +133,8 @@ class ContractorController extends Controller
 
     public function finishTicket(PqrsTicket $ticket, Request $request, PqrsService $pqrsService)
     {
+        $this->authorize('work', $ticket);
+
         $ticket->update(['status' => 'finished']);
 
         // Subir fotos si las hay

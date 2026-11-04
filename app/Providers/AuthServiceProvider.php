@@ -2,23 +2,22 @@
 
 namespace App\Providers;
 
+use App\Models\PqrsTicket;
+use App\Policies\PqrsTicketPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
-use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {
     /**
      * The policy mappings for the application.
      *
+     * Los permisos por pantalla viven en Spatie (RoleSeeder) y se aplican en las
+     * rutas; aquí solo se registran las reglas por registro.
+     *
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        App\Models\User::class => App\Policies\UserPolicy::class,
-        App\Models\Inventario::class => App\Policies\InventarioPolicy::class,
-        App\Models\PqrsTicket::class => App\Policies\PqrsTicketPolicy::class,
-        App\Models\Propiedad::class => App\Policies\PropiedadPolicy::class,
-        App\Models\Owner::class => App\Policies\OwnerPolicy::class,
-        App\Models\Tenant::class => App\Policies\TenantPolicy::class,
+        PqrsTicket::class => PqrsTicketPolicy::class,
     ];
 
     /**
@@ -29,7 +28,5 @@ class AuthServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->registerPolicies();
-
-        //
     }
 }

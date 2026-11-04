@@ -420,6 +420,8 @@ class PqrsController extends Controller
 
     public function registerScheuldeView(PqrsTicket $ticket)
     {
+        $this->authorize('work', $ticket);
+
         $contractor = auth()->user()->contractor;
         $schedule   = $ticket->schedules()->firstWhere('confirmed_at', '!=', null);
     
@@ -428,6 +430,8 @@ class PqrsController extends Controller
 
     public function registerScheuldeContractor(Request $request, PqrsTicket $ticket)
     {
+        $this->authorize('work', $ticket);
+
         $schedule = $ticket->schedules()
             ->where('type', 'work')
             ->whereNotNull('confirmed_at')
