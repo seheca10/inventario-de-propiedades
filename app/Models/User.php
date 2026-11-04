@@ -73,4 +73,28 @@ class User extends Authenticatable
     {
         return $this->hasOne(Contractor::class, 'user_id');
     }
+
+    /**
+     * Ruta de inicio según los permisos del usuario.
+     *
+     * Se decide por permisos y no por nombre de rol, para que la redirección
+     * nunca lleve a una pantalla que el usuario no puede abrir (403).
+     */
+    public function homeRouteName(): string
+    {
+        $routesByPermission = [
+            'panel.admin' => 'dashboard',
+            'contractor.admin' => 'contractors.admin',
+            'inventories.list' => 'inventarios.index',
+            'tickets.list' => 'pqrs.index',
+        ];
+
+        foreach ($routesByPermission as $permission => $routeName) {
+            if ($this->can($permission)) {
+                return $routeName;
+            }
+        }
+
+        return 'home';
+    }
 }

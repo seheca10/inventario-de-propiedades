@@ -26,11 +26,18 @@ class RoleSeeder extends Seeder
     private const PERMISSIONS = [
         'panel.admin' => [self::ADMIN],
 
-        // Inventarios
+        // Inventarios (crear también cubre editar, observaciones, habitaciones y firma)
         'inventories.list' => [self::ADMIN, self::AGENT, self::ASSISTANT],
         'inventories.create' => [self::ADMIN, self::AGENT],
         'inventories.show' => [self::ADMIN, self::AGENT, self::ASSISTANT],
         'inventories.delete' => [self::ADMIN],
+        'templates.manage' => [self::ADMIN, self::AGENT],
+
+        // Propietarios, arrendatarios y condominios
+        'owners.manage' => [self::ADMIN, self::AGENT, self::ASSISTANT],
+
+        // Gestión de contratistas (no confundir con contractor.admin, el panel del propio contratista)
+        'contractors.manage' => [self::ADMIN, self::AGENT, self::ASSISTANT],
 
         // Usuarios
         'users.list' => [self::ADMIN, self::ASSISTANT],
@@ -43,10 +50,12 @@ class RoleSeeder extends Seeder
         'roles.show' => [self::ADMIN],
         'roles.delete' => [self::ADMIN],
 
-        // Tickets PQRS
-        'tickets.list' => [self::ADMIN, self::AGENT, self::ASSISTANT, self::CONTRACTOR],
+        // Tickets PQRS (vista de operador). El contratista solo ve sus tickets
+        // asignados desde su panel (contractor.admin + PqrsTicketPolicy::work).
+        'tickets.list' => [self::ADMIN, self::AGENT, self::ASSISTANT],
         'tickets.create' => [self::ADMIN, self::AGENT, self::ASSISTANT],
-        'tickets.show' => [self::ADMIN, self::AGENT, self::ASSISTANT, self::CONTRACTOR],
+        'tickets.show' => [self::ADMIN, self::AGENT, self::ASSISTANT],
+        'tickets.manage' => [self::ADMIN, self::AGENT, self::ASSISTANT],
         'tickets.delete' => [self::ADMIN],
         'contractor.admin' => [self::CONTRACTOR],
     ];

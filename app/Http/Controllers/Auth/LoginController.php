@@ -14,15 +14,7 @@ class LoginController extends Controller
      */
     protected function authenticated($request, $user)
     {
-        if ($user->hasRole('Contratista')) {
-            return redirect()->route('contractors.admin');
-        }
-
-        if ($user->hasRole('Agente Inmobiliario')) {
-            return redirect()->route('inventarios.index');
-        }
-
-        return redirect()->route('dashboard');
+        return redirect()->route($user->homeRouteName());
     }
 
     /**

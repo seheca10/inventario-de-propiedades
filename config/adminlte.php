@@ -310,13 +310,13 @@ return [
             'text' => 'Mis trabajos',
             'url' => '/contractors-admin',
             'icon' => 'fas fa-home',
-            'can' => 'contractor.dashboard',
+            'can' => 'contractor.admin',
         ],
         [
             'text' => 'Home',
-            'url' => '/dashboard',
+            'route' => 'dashboard',
             'icon' => 'fas fa-home',
-            'can' => 'inventarios.list',
+            'can' => 'panel.admin',
         ],
         [
             'header' => 'ADMINISTRACIÓN',
@@ -342,6 +342,7 @@ return [
                 [
                     'text' => 'Plantillas',
                     'url' => 'inventory-templates',
+                    'can' => 'templates.manage',
                 ],
                 [
                     'text' => 'Habitaciones',
@@ -358,7 +359,7 @@ return [
         [
             'text' => 'PQRS',
             'icon' => 'fas fa-file-alt',
-            'can' => 'inventories.list',
+            'can' => 'tickets.list',
             'submenu' => [
                 [
                     'text' => 'Todas',
@@ -371,25 +372,28 @@ return [
             'text' => 'Propietarios',
             'url' => 'propietarios/lista',
             'icon' => 'fas fa-users',
+            'can' => 'owners.manage',
         ],
 
         [
             'text' => 'Condominios',
             'url' => 'condominios',
             'icon' => 'fas fa-building',
-            /* 'can' => 'condominios.list', */
+            'can' => 'owners.manage',
         ],
 
         [
             'text' => 'Arrendatarios',
             'url' => 'arrendatarios/lista',
             'icon' => 'fas fa-users-cog',
+            'can' => 'owners.manage',
         ],
 
         [
             'text' => 'Contratistas',
             'url' => 'contractors',
             'icon' => 'fas fa-hard-hat',
+            'can' => 'contractors.manage',
         ],
 
         [
@@ -409,7 +413,8 @@ return [
                 [
                     'text' => 'Roles',
                     'url' => 'roles',
-                    'color' => 'primary'
+                    'color' => 'primary',
+                    'can' => 'roles.table',
                 ],
             ],
         ]
