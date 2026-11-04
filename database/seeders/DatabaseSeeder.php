@@ -7,13 +7,21 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
-     *
-     * @return void
+     * Seeders base: idempotentes y seguros para cualquier entorno, incluido producción.
      */
-    public function run()
+    private const BASE_SEEDERS = [
+        RoleSeeder::class,
+        SystemSettingsSeeder::class,
+        InventoryTemplateSeeder::class,
+    ];
+
+    public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
-        $this->call(RoleSeeder::class);
+        $this->call(self::BASE_SEEDERS);
+
+        // Los datos demo jamás deben llegar a producción.
+        if (app()->environment('local', 'testing')) {
+            $this->call(LocalDemoSeeder::class);
+        }
     }
 }
