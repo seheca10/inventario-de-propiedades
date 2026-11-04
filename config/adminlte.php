@@ -344,10 +344,6 @@ return [
                     'url' => 'inventory-templates',
                     'can' => 'templates.manage',
                 ],
-                [
-                    'text' => 'Habitaciones',
-                    'url' => 'habitaciones',
-                ],
 
                 [
                     'text' => 'Entrega de llaves',

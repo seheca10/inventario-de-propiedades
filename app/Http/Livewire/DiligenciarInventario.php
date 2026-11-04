@@ -306,6 +306,10 @@ class DiligenciarInventario extends Component
 
     public function guardarInventario()
     {
+        // Autorizar antes de validar: quien no puede editar recibe 403, no los
+        // errores de validación de un inventario ajeno.
+        $existente = $this->inventarioId ? $this->authorizeInventarioEdit($this->inventarioId) : null;
+
         $this->autoguardar(true);
 
         $formulario = $this->formulario();
@@ -313,8 +317,6 @@ class DiligenciarInventario extends Component
 
         $this->validate($formulario->reglasGenerales());
         $this->validate($reglasInspeccion, $mensajesInspeccion);
-
-        $existente = $this->inventarioId ? $this->authorizeInventarioEdit($this->inventarioId) : null;
 
         $inventario = $formulario->guardar($this->estadoActual(), Auth::user(), $existente, $this->plantillaId);
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Livewire\HabitacionForm;
+use App\Http\Livewire\DiligenciarInventario;
 use App\Models\Inventario;
 use App\Models\Propiedad;
 use App\Models\User;
@@ -48,9 +48,8 @@ class InventoryOwnershipTest extends TestCase
     public function editRoutesProvider(): array
     {
         return [
-            'editar (flujo nuevo)' => ['inventarios.editar'],
+            'editar / completar' => ['inventarios.editar'],
             'firmar' => ['sign-document'],
-            'continuar propiedad (flujo v1)' => ['informacionPropiedad'],
         ];
     }
 
@@ -67,12 +66,17 @@ class InventoryOwnershipTest extends TestCase
         $this->actingAs($this->assistant)->get($url)->assertForbidden();
     }
 
-    public function test_room_screens_check_ownership_through_the_property(): void
+    public function test_retired_v1_flow_is_no_longer_reachable(): void
     {
         $propiedad = $this->propiedadFor($this->inventario);
 
-        foreach (['informacionHabitaciones', 'informacionBanos', 'observacionPropiedad'] as $routeName) {
-            $this->actingAs($this->otherAgent)->get(route($routeName, $propiedad->id))->assertForbidden();
+        foreach ([
+            '/inventarios/create/apartamento',
+            "/inventarios/informacion-de-la-propiedad/{$this->inventario->id}",
+            "/informacion-propiedad/habitaciones/{$propiedad->id}",
+            '/habitaciones',
+        ] as $url) {
+            $this->actingAs($this->admin)->get($url)->assertNotFound();
         }
     }
 
@@ -107,19 +111,21 @@ class InventoryOwnershipTest extends TestCase
      * En Livewire 2 las propiedades públicas viajan al navegador: un agente podría
      * abrir su propio formulario y cambiar el id para escribir en uno ajeno.
      */
-    public function test_livewire_save_rejects_a_tampered_property_id(): void
+    public function test_livewire_save_rejects_a_tampered_inventory_id(): void
     {
-        $ownPropiedad = $this->propiedadFor($this->inventarioOwnedBy($this->otherAgent));
-        $foreignPropiedad = $this->propiedadFor($this->inventario);
+        $propio = $this->inventarioOwnedBy($this->otherAgent);
+        $antes = $this->inventario->fresh()->arrendatario;
 
         $this->actingAs($this->otherAgent);
 
-        Livewire::test(HabitacionForm::class, ['propiedad' => $ownPropiedad])
-            ->set('propiedad', $foreignPropiedad->id)
-            ->call('save')
+        Livewire::test(DiligenciarInventario::class, ['inventarioId' => $propio->id])
+            ->set('inventarioId', $this->inventario->id)
+            ->set('inventario.arrendatario', 'Escrito por otro agente')
+            ->call('guardarInventario')
             ->assertForbidden();
 
-        $this->assertDatabaseMissing('habitacions', ['propiedad_id' => $foreignPropiedad->id]);
+        $this->assertSame($antes, $this->inventario->fresh()->arrendatario);
+        $this->assertNull($this->inventario->fresh()->propiedad);
     }
 
     private function userWithRole(string $role): User

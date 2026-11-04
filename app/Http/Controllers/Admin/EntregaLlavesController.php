@@ -4,85 +4,19 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\EntregaLlaves;
-use Illuminate\Http\Request;
 
+/**
+ * PENDIENTE (módulo a medio construir): no existe forma de crear registros de
+ * entrega de llaves y la vista llama a métodos de Inventario (getEstado,
+ * propiedad) sobre EntregaLlaves, así que fallaría con el primer registro.
+ * Se conserva solo el listado mientras se define el alcance del módulo.
+ */
 class EntregaLlavesController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-        $entregaLlaves = EntregaLlaves::orderBy('created_at', 'asc')->get();
+        $entregaLlaves = EntregaLlaves::orderBy('created_at', 'asc')->orderBy('id')->get();
 
         return view('inventarios.entrega-de-llaves.index', compact('entregaLlaves'));
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\EntregaLlaves  $entregaLlaves
-     * @return \Illuminate\Http\Response
-     */
-    public function show(EntregaLlaves $entregaLlaves)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\EntregaLlaves  $entregaLlaves
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(EntregaLlaves $entregaLlaves)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\EntregaLlaves  $entregaLlaves
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, EntregaLlaves $entregaLlaves)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\EntregaLlaves  $entregaLlaves
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(EntregaLlaves $entregaLlaves)
-    {
-        //
     }
 }

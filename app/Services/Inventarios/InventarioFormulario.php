@@ -169,10 +169,13 @@ class InventarioFormulario
             }
         };
 
+        // Las 5 secciones principales siempre se muestran. Un inventario v1 que quedó
+        // sin inspección (sin propiedad) se completa desde aquí con estados por defecto.
+        foreach (self::TIPOS_PRINCIPALES as $tipo) {
+            $agregar($tipo, $tipo, $labels[$tipo], $this->camposDe($tipo), $propiedad ?? $this->estadosPorDefecto($tipo), null);
+        }
+
         if ($propiedad) {
-            foreach (self::TIPOS_PRINCIPALES as $tipo) {
-                $agregar($tipo, $tipo, $labels[$tipo], $this->camposDe($tipo), $propiedad, null);
-            }
 
             foreach ($propiedad->habitaciones as $i => $habitacion) {
                 $titulo = $habitacion->nombre ?: "{$labels['habitacion_adicional']} " . ($i + 1);
@@ -324,6 +327,23 @@ class InventarioFormulario
     public function camposDe(string $tipo): array
     {
         return array_keys(SeccionFields::getFieldsForSection($tipo));
+    }
+
+    /**
+     * Valores iniciales de una sección sin datos guardados: 'Bueno' en los
+     * estados y vacío en los campos de texto.
+     *
+     * @return array<string, string>
+     */
+    private function estadosPorDefecto(string $tipo): array
+    {
+        $valores = [];
+
+        foreach ($this->camposDe($tipo) as $campo) {
+            $valores[$campo] = in_array($campo, self::CAMPOS_TEXTO, true) ? '' : 'Bueno';
+        }
+
+        return $valores;
     }
 
     /**

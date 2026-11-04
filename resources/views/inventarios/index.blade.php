@@ -14,7 +14,6 @@
             <i class="fas fa-plus mr-1"></i> Diligenciar inventario
         </a> --}}
     </div>
-    {{-- @include('partials.seleccionar-propiedad') --}}
 @stop
 
 @section('content')
@@ -47,8 +46,7 @@
                 <tbody>
                     @foreach ($inventarios as $inventario)
                     @php
-                        $estado     = $inventario->getEstado();
-                        $condominio = \App\Models\Condominio::find($inventario->condominio);
+                        $estado = $inventario->getEstado();
                     @endphp
                     <tr>
                         <td class="align-middle">
@@ -66,7 +64,7 @@
                         </td>
 
                         <td class="align-middle">
-                            {{ $condominio?->nombre ?? '—' }}
+                            {{ $condominios[$inventario->condominio] ?? ($inventario->condominio ?: '—') }}
                         </td>
 
                         {{-- Estado --}}
@@ -108,55 +106,6 @@
                                 </span>
                             @endif
                         </td>
-
-                        {{-- Acciones --}}
-                        {{-- <td class="align-middle">
-                            @switch($estado)
-
-                                @case('pendiente_propiedad')
-                                    <a href="{{ route('informacionPropiedad', $inventario) }}"
-                                    class="badge badge-success">
-                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
-                                    </a>
-                                    @break
-
-                                @case('pendiente_habitaciones')
-                                    <a href="{{ route('informacionHabitaciones', $inventario) }}"
-                                    class="badge badge-success">
-                                        <i class="fas fa-arrow-right mr-1"></i> Continuar
-                                    </a>
-                                    @break
-
-                                @case('pendiente_firma')
-                                    <a href="{{ route('view-document', $inventario) }}"
-                                    class="badge badge-primary"
-                                    target="_blank">
-                                        <i class="fas fa-eye mr-1"></i> Ver
-                                    </a>
-
-                                    <a href="{{ route('download-document', $inventario) }}"
-                                    class="badge badge-success"
-                                    target="_blank">
-                                        <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-                                    </a>
-                                    @break
-
-                                @default
-                                    <a href="{{ route('view-document', $inventario) }}"
-                                    class="badge badge-primary"
-                                    target="_blank">
-                                        <i class="fas fa-eye mr-1"></i> Ver
-                                    </a>
-
-                                    <a href="{{ route('download-document', $inventario) }}"
-                                    class="badge badge-success"
-                                    target="_blank">
-                                        <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-                                    </a>
-                                    @break
-
-                            @endswitch
-                        </td> --}}
 
                         {{-- Acciones --}}
                         <td class="align-middle">

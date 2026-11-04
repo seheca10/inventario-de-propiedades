@@ -5,7 +5,6 @@ use App\Http\Controllers\Admin\ContractorController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EntregaLlavesController;
 use App\Http\Controllers\Admin\FirmaInventarioController;
-use App\Http\Controllers\Admin\HabitacionController;
 use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\ObservacionAdicionalController;
 use App\Http\Controllers\Admin\OwnerController;
@@ -43,13 +42,6 @@ $permissionResource = function (string $uri, string $controller, array $actionsB
     }
 };
 
-// Acciones estándar de un resource del módulo de inventarios.
-$inventoryActions = [
-    'inventories.create' => ['create', 'store', 'edit', 'update'],
-    'inventories.list' => ['index', 'show'],
-    'inventories.delete' => ['destroy'],
-];
-
 // =========================================================================
 // Autenticación (el registro público está deshabilitado: los usuarios los
 // crea un administrador desde el módulo de usuarios).
@@ -77,7 +69,7 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('pqrs/cotizacion/{quoteToken}/rechazar', [PqrsPublicController::class, 'rejectQuote'])->name('pqrs.public.quote.reject');
 });
 
-Route::middleware('auth')->group(function () use ($permissionResource, $inventoryActions) {
+Route::middleware('auth')->group(function () use ($permissionResource) {
 
     // =====================================================================
     // Dashboard
@@ -85,31 +77,22 @@ Route::middleware('auth')->group(function () use ($permissionResource, $inventor
     Route::get('/', [DashboardController::class, 'home'])->name('dashboard')->middleware('can:panel.admin');
 
     // =====================================================================
-    // Inventarios
+    // Inventarios. Se diligencian y editan solo con el formulario v2
+    // (Livewire DiligenciarInventario); el flujo v1 por partes se retiró. Los
+    // inventarios v1 a medias se completan desde "Continuar" → editar.
+    // Además del permiso, editar y firmar exigen ser dueño (InventarioPolicy).
     // =====================================================================
-    $permissionResource('inventarios', InventarioController::class, $inventoryActions);
-    $permissionResource('observaciones-inventarios', ObservacionAdicionalController::class, $inventoryActions);
-    $permissionResource('habitaciones', HabitacionController::class, $inventoryActions);
-    $permissionResource('entrega-de-llaves', EntregaLlavesController::class, $inventoryActions);
-    $permissionResource('signed-documents', FirmaInventarioController::class, $inventoryActions);
-
     Route::middleware('can:inventories.create')->group(function () {
-        // Sobrescribe el nombre inventarios.create del resource (comportamiento existente).
-        Route::get('inventarios/create/{tipo_de_propiedad}', [InventarioController::class, 'create'])->name('inventarios.create');
         Route::get('diligenciar/nuevo/inventario', [InventarioController::class, 'newFormatInventory'])->name('inventarios.diligenciar');
         Route::get('editar/inventario/{inventory}', [InventarioController::class, 'editnewFormatInventory'])->name('inventarios.editar');
         Route::get('sign-document/{inventario}', [FirmaInventarioController::class, 'signDocument'])->name('sign-document');
-
-        // Flujo v1 de diligenciamiento por partes (propiedad → habitaciones → baños).
-        // Aunque son GET, cargan formularios que escriben. Además del permiso, el
-        // controlador exige ser dueño del inventario (InventarioPolicy::update).
-        Route::get('/inventarios/informacion-de-la-propiedad/{inventario}', [InventarioController::class, 'informacionPropiedad'])->name('informacionPropiedad');
-        Route::get('/inventarios/informacion-de-la-propiedad/observaciones/{propiedad}', [InventarioController::class, 'observacionPropiedad'])->name('observacionPropiedad');
-        Route::get('/informacion-propiedad/habitaciones/{propiedad}', [InventarioController::class, 'informacionHabitacion'])->name('informacionHabitaciones');
-        Route::get('/informacion-propiedad/baños/{propiedad}', [InventarioController::class, 'informacionBanos'])->name('informacionBanos');
+        Route::post('signed-documents', [FirmaInventarioController::class, 'store'])->name('signed-documents.store');
     });
 
     Route::middleware('can:inventories.list')->group(function () {
+        Route::get('inventarios', [InventarioController::class, 'index'])->name('inventarios.index');
+        Route::get('observaciones-inventarios', [ObservacionAdicionalController::class, 'index'])->name('observaciones-inventarios.index');
+        Route::get('entrega-de-llaves', [EntregaLlavesController::class, 'index'])->name('entrega-de-llaves.index');
         Route::get('show/observation/inventory/{inventario}', [InventarioController::class, 'verObservaciones'])->name('ver-observacion');
         Route::get('view-signed-document/{inventario}', [FirmaInventarioController::class, 'viewSignedDocument'])->name('view-document');
         Route::get('download-signed-document/{inventario}', [FirmaInventarioController::class, 'exportToPdf'])->name('download-document');
@@ -118,7 +101,6 @@ Route::middleware('auth')->group(function () use ($permissionResource, $inventor
     // Plantillas de inventario
     Route::middleware('can:templates.manage')->group(function () {
         Route::get('inventory-templates', [InventarioController::class, 'manageTemplates'])->name('inventory-templates.index');
-        Route::get('inventory-templates/{template}/items', [InventarioController::class, 'showItems'])->name('inventory-templates.items');
         Route::get('inventory-templates/create', [InventarioController::class, 'createTemplate'])->name('inventory-templates.create');
     });
 

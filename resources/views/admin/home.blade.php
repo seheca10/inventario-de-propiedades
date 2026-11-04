@@ -98,11 +98,9 @@
                                 @case('pendiente_habitaciones')
                                 @case('pendiente_firma')
                                   @can('update', $inventario)
-                                    @if ($estado === 'pendiente_propiedad')
-                                      <a href="{{ route('informacionPropiedad', $inventario) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
-                                    @elseif ($estado === 'pendiente_habitaciones')
-                                      {{-- La ruta espera la propiedad, no el inventario --}}
-                                      <a href="{{ route('informacionHabitaciones', $inventario->propiedad) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
+                                    @if ($estado !== 'pendiente_firma')
+                                      {{-- Inventarios a medias (incluidos los de v1) se completan con el formulario nuevo --}}
+                                      <a href="{{ route('inventarios.editar', $inventario) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
                                     @else
                                       <a href="{{ route('sign-document', $inventario) }}" class="badge badge-success"><i class="fas fa-pen-fancy"></i> FIRMAR</a>
                                     @endif

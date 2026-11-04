@@ -3,122 +3,32 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Condominio;
 use App\Models\Inventario;
 use App\Models\InventarioBorrador;
-use Illuminate\Http\Request;
-use App\Models\Condominio;
 use App\Models\InventoryTemplate;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Crypt;
-use App\Models\Propiedad;
+use Illuminate\Http\Request;
 
+/**
+ * Páginas del módulo de inventarios. El diligenciamiento y la edición los hace
+ * el componente Livewire DiligenciarInventario (formulario v2); el flujo v1 por
+ * partes (propiedad → habitaciones → baños) se retiró.
+ */
 class InventarioController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
     public function index()
     {
-        // OPTIMIZATION: Paginación y eager loading para evitar traer miles de registros
-        $inventarios = Inventario::with(['agenteInmobiliario', 'propiedad'])
+        $inventarios = Inventario::with(['propiedad.habitaciones', 'propiedad.observaciones', 'firma'])
             ->orderBy('created_at', 'desc')
             // Desempate estable: con fechas iguales (p. ej. datos migrados) la
             // paginación repetía u omitía inventarios entre páginas.
             ->orderBy('id', 'desc')
             ->paginate(20);
 
-        return view('inventarios.index', compact('inventarios'));
-    }
+        // inventarios.condominio guarda el id: un solo mapa id → nombre en vez de una consulta por fila.
+        $condominios = Condominio::withTrashed()->pluck('nombre', 'id');
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create(string $tipo_de_propiedad)
-    {
-        $fecha_de_hoy = Carbon::now()->toDayDateTimeString();
-        $condominios = Condominio::all();
-
-        return view('inventarios.create', compact('fecha_de_hoy', 'condominios', 'tipo_de_propiedad'));
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\Inventario  $inventario
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Inventario $inventario)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\Inventario  $inventario
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Inventario $inventario)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\Inventario  $inventario
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, Inventario $inventario)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\Inventario  $inventario
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Inventario $inventario)
-    {
-        //
-    }
-
-    public function informacionPropiedad(Inventario $inventario)
-    {
-        $this->authorize('update', $inventario);
-
-        return view('inventarios.informacion-propiedad', compact('inventario'));
-    }
-
-    public function informacionHabitacion(Propiedad $propiedad)
-    {
-        $this->authorize('update', $propiedad->inventario);
-
-        return view('inventarios.habitaciones.create', compact('propiedad'));
-    }
-
-    public function observacionPropiedad(Propiedad $propiedad) {
-        $this->authorize('update', $propiedad->inventario);
-
-        return view('inventarios.propiedad.observaciones', compact('propiedad'));
+        return view('inventarios.index', compact('inventarios', 'condominios'));
     }
 
     public function verObservaciones(Inventario $inventario)
@@ -126,17 +36,9 @@ class InventarioController extends Controller
         return view('inventarios.observaciones.show', compact('inventario'));
     }
 
-    public function informacionBanos(Propiedad $propiedad)
-    {
-        $this->authorize('update', $propiedad->inventario);
-
-        return view('inventarios.banos.create', compact('propiedad'));
-    }
-
-    //Gestion de la plantilla de inventarios
     public function manageTemplates()
     {
-        $templates = InventoryTemplate::orderBy('created_at', 'desc')->get();
+        $templates = InventoryTemplate::orderBy('created_at', 'desc')->orderBy('id', 'desc')->get();
 
         return view('inventarios.plantillas.index', compact('templates'));
     }
@@ -146,7 +48,6 @@ class InventarioController extends Controller
         return view('inventarios.plantillas.create');
     }
 
-    // Diligenciamiento del nuevo inventario
     /**
      * Formulario de diligenciamiento. Con ?borrador=ID retoma un inventario en
      * curso; el borrador debe ser del usuario (si no, 404 antes de renderizar).
@@ -165,6 +66,9 @@ class InventarioController extends Controller
         return view('inventarios.nuevo.diligenciar', ['borradorId' => $borradorId]);
     }
 
+    /**
+     * Edición (también completa inventarios v1 que quedaron a medias).
+     */
     public function editnewFormatInventory($inventory)
     {
         $this->authorize('update', Inventario::findOrFail($inventory));

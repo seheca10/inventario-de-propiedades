@@ -3,7 +3,6 @@
 namespace App\Http\Livewire\Traits;
 
 use App\Models\Inventario;
-use App\Models\Propiedad;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -27,19 +26,5 @@ trait AuthorizesInventoryEdits
         Gate::authorize('update', $inventario);
 
         return $inventario;
-    }
-
-    /**
-     * @param  Propiedad|int|string  $propiedad
-     */
-    protected function authorizePropiedadEdit($propiedad): Propiedad
-    {
-        $propiedad = $propiedad instanceof Propiedad
-            ? $propiedad
-            : Propiedad::findOrFail($propiedad);
-
-        $this->authorizeInventarioEdit($propiedad->inventario()->firstOrFail());
-
-        return $propiedad;
     }
 }

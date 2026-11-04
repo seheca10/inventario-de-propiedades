@@ -132,6 +132,24 @@ class InventarioFormularioTest extends TestCase
         $this->assertNotNull($porTexto['Vidrio rayado']['seccion']);
     }
 
+    public function test_v1_inventory_left_without_inspection_can_be_completed(): void
+    {
+        // Inventario v1 a medias: datos generales guardados, sin propiedad.
+        $v1 = $this->formulario->guardar($this->estadoDe('Apartamento Tipo A'), $this->user)->replicate();
+        $v1->save();
+        $this->assertNull($v1->propiedad);
+
+        $estado = $this->formulario->desdeInventario($v1->fresh());
+        $this->assertSame(InventarioFormulario::TIPOS_PRINCIPALES, array_column($estado['secciones'], 'tipo'));
+        $this->assertSame('Bueno', $estado['valores']['cocina']['estufa_cocina']);
+
+        $estado['valores']['cocina']['estufa_cocina'] = 'Malo';
+        $completado = $this->formulario->guardar($estado, $this->user, $v1->fresh());
+
+        $this->assertSame('Malo', $completado->propiedad->estufa_cocina);
+        $this->assertSame('pendiente_firma', $completado->getEstado());
+    }
+
     public function test_v1_values_are_normalized_when_editing(): void
     {
         $inventario = $this->formulario->guardar($this->estadoDe('Apartamento Tipo A'), $this->user);
