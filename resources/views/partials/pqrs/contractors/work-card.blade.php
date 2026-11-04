@@ -1,34 +1,42 @@
 @php
     $ticket = $work->ticket;
 
-    // 1. Obtener la visita de DIAGNÓSTICO (Inspección inicial)
+    // Obtener visita de diagnóstico confirmada
     $diagnosticSchedule = $ticket->schedules()
         ->where('type', 'diagnostic')
         ->whereNotNull('confirmed_at')
         ->first();
 
-    // 2. Obtener la visita de TRABAJO (Reparación final)
+    // Obtener visita de trabajo confirmada
     $workSchedule = $ticket->schedules()
         ->where('type', 'work')
         ->whereNotNull('confirmed_at')
         ->first();
 
-    // Lógica de validación para HOY
-    $isDiagnosticToday = $diagnosticSchedule && \Carbon\Carbon::parse($diagnosticSchedule->confirmed_at)->isToday();
-    $isWorkToday = $workSchedule && \Carbon\Carbon::parse($workSchedule->confirmed_at)->isToday();
+    // scheduled_at = fecha y hora programada de la visita
+    $diagnosticDate = $diagnosticSchedule
+        ? \Carbon\Carbon::parse($diagnosticSchedule->scheduled_at)
+        : null;
 
-    // Verificar si ya se registró reporte para evitar duplicados
-    $hasDiagnosticReport = $diagnosticSchedule && $diagnosticSchedule->reports()->exists();
-    $hasWorkReport = $workSchedule && $workSchedule->reports()->exists();
+    $workDate = $workSchedule
+        ? \Carbon\Carbon::parse($workSchedule->scheduled_at)
+        : null;
 
-    // Determinar qué botón de registro mostrar según el estado
-    $showRegisterDiagnostic = ($ticket->status === 'visit_scheduled' && $isDiagnosticToday && !$hasDiagnosticReport);
-    $showRegisterWork = ($ticket->status === 'work_scheduled' && $isWorkToday && !$hasWorkReport);
+    // La fecha de la visita es la que determina si es HOY
+    $isDiagnosticToday = $diagnosticDate?->isToday() ?? false;
+    $isWorkToday = $workDate?->isToday() ?? false;
+
+    // Verificar si ya existe reporte
+    $hasDiagnosticReport = $diagnosticSchedule
+        ? $diagnosticSchedule->reports()->exists()
+        : false;
+
+    $hasWorkReport = $workSchedule
+        ? $workSchedule->reports()->exists()
+        : false;
 @endphp
 
 <div class="card card-outline card-success shadow-sm work-card" data-status="{{ $ticket->status }}">
-
-    {{-- HEADER: Número de radicado y fecha de asignación --}}
     <div class="card-header">
         <h3 class="card-title text-bold">
             <i class="fas fa-hashtag mr-1"></i>
@@ -43,13 +51,13 @@
     </div>
 
     <div class="card-body">
-
-        {{-- Arrendatario y Prioridad --}}
+        {{-- Arrendatario y prioridad --}}
         <div class="row mb-2">
             <div class="col-8">
                 <h5 class="text-success text-bold mb-1">{{ $ticket->tenant_name }}</h5>
                 <p class="text-muted small mb-0">
-                    <i class="fas fa-file-contract mr-1"></i> Contrato: {{ $ticket->contract_number ?? 'N/A' }}
+                    <i class="fas fa-file-contract mr-1"></i>
+                    Contrato: {{ $ticket->contract_number ?? 'N/A' }}
                 </p>
             </div>
             <div class="col-4 text-right">
@@ -74,13 +82,15 @@
                 <i class="fas fa-phone-alt text-muted mr-1"></i>
                 {{ $ticket->tenant_phone }}
             </span>
-            <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $ticket->tenant_phone) }}" target="_blank" class="btn btn-xs btn-outline-success">
+            <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $ticket->tenant_phone) }}"
+               target="_blank"
+               class="btn btn-xs btn-outline-success">
                 <i class="fab fa-whatsapp"></i> WhatsApp
             </a>
         </div>
 
-        {{-- Categoría y descripción corta --}}
-        <div class="bg-light p-2 rounded mb-3" style="border-left: 3px solid #28a745;">
+        {{-- Categoría y descripción --}}
+        <div class="bg-light p-2 rounded mb-3" style="border-left:3px solid #28a745;">
             <p class="mb-0 small text-bold text-uppercase">
                 {{ $ticket->category }} | {{ $ticket->issue_type }}
             </p>
@@ -89,32 +99,57 @@
             </p>
         </div>
 
-        {{-- INFO DE CITAS: Diagnóstico o Trabajo --}}
-        @if($ticket->status === 'visit_scheduled' && $diagnosticSchedule)
-            <div class="mb-3 p-2 rounded border" style="border-color: #6f42c1 !important; background: {{ $isDiagnosticToday ? '#f3ebff' : '#f8f9fa' }};">
-                <small class="d-block font-weight-bold mb-1" style="color: #6f42c1;">
-                    <i class="fas fa-search mr-1"></i> Visita de Diagnóstico:
-                    @if($isDiagnosticToday) <span class="badge badge-purple text-white ml-1">¡HOY!</span> @endif
+        {{-- Visita de diagnóstico --}}
+        @if($diagnosticSchedule && $diagnosticDate)
+            @if($ticket->status === 'visit_scheduled_confirmed')
+                <div class="mb-3 p-2 rounded border"
+                     style="border-color:#6f42c1 !important;background:{{ $isDiagnosticToday ? '#f3ebff' : '#f8f9fa' }};">
+                    <small class="d-block font-weight-bold mb-1" style="color:#6f42c1;">
+                        <i class="fas fa-search mr-1"></i>
+                        Visita de Diagnóstico:
+                        @if($isDiagnosticToday)
+                            <span class="badge badge-purple text-white ml-1">¡HOY!</span>
+                        @endif
+                    </small>
+                    <span class="font-weight-bold" style="font-size:.9rem;color:#4b2c85;">
+                        {{ $diagnosticDate->translatedFormat('l d \d\e F') }}
+                        — {{ $diagnosticDate->format('h:i A') }}
+                    </span>
+                    <small class="d-block text-muted mt-1">
+                        <i class="fas fa-clock mr-1"></i>
+                        Ventana de visita:
+                        {{ $diagnosticDate->format('h:i A') }}
+                        - {{ $diagnosticDate->copy()->addHour()->format('h:i A') }}
+                    </small>
+                </div>
+            @endif
+        @endif
+
+        {{-- Visita de trabajo --}}
+        @if($workSchedule && $workDate && $ticket->status === 'work_scheduled_confirmed')
+            <div class="mb-3 p-2 rounded border"
+                 style="border-color:#28a745 !important;background:{{ $isWorkToday ? '#f0fff4' : '#f8f9fa' }};">
+                <small class="d-block font-weight-bold mb-1" style="color:#28a745;">
+                    <i class="fas fa-tools mr-1"></i>
+                    Visita de Trabajo:
+                    @if($isWorkToday)
+                        <span class="badge badge-success ml-1">¡HOY!</span>
+                    @endif
                 </small>
-                <span class="font-weight-bold" style="font-size:.9rem; color: #4b2c85;">
-                    {{ \Carbon\Carbon::parse($diagnosticSchedule->confirmed_at)->translatedFormat('l d \d\e F') }}
-                    — {{ \Carbon\Carbon::parse($diagnosticSchedule->confirmed_at)->format('h:i A') }}
+                <span class="font-weight-bold" style="font-size:.9rem;color:#235e3d;">
+                    {{ $workDate->translatedFormat('l d \d\e F') }}
+                    — {{ $workDate->format('h:i A') }}
                 </span>
-            </div>
-        @elseif($ticket->status === 'work_scheduled_confirmed' && $workSchedule)
-            <div class="mb-3 p-2 rounded border" style="border-color: #28a745 !important; background: {{ $isWorkToday ? '#f0fff4' : '#f8f9fa' }};">
-                <small class="d-block font-weight-bold mb-1" style="color: #28a745;">
-                    <i class="fas fa-tools mr-1"></i> Visita de Trabajo:
-                    @if($isWorkToday) <span class="badge badge-success ml-1">¡HOY!</span> @endif
+                <small class="d-block text-muted mt-1">
+                    <i class="fas fa-clock mr-1"></i>
+                    Ventana de visita:
+                    {{ $workDate->format('h:i A') }}
+                    - {{ $workDate->copy()->addHour()->format('h:i A') }}
                 </small>
-                <span class="font-weight-bold" style="font-size:.9rem; color: #235e3d;">
-                    {{ \Carbon\Carbon::parse($workSchedule->confirmed_at)->translatedFormat('l d \d\e F') }}
-                    — {{ \Carbon\Carbon::parse($workSchedule->confirmed_at)->format('h:i A') }}
-                </span>
             </div>
         @endif
 
-        {{-- Estado del Ticket y Cotización --}}
+        {{-- Estado del ticket y cotización --}}
         <div class="mb-3">
             <small class="text-muted d-block mb-1">Estado actual:</small>
             <span class="badge {{ $ticket->status_color }} mr-1">
@@ -139,11 +174,10 @@
             @endif
         </div>
 
-        {{-- ACCIONES --}}
+        {{-- Acciones --}}
         <div class="d-flex justify-content-end">
             <div class="btn-group flex-wrap" style="gap:.3rem;">
-
-                {{-- 1. ACEPTAR/INICIAR (Si el ticket solo está validado y no se ha aceptado) --}}
+                {{-- Aceptar caso --}}
                 @if($ticket->status === 'assigned_pending_accept')
                     <form action="{{ route('contractors.accept-ticket', $ticket->id) }}" method="POST" class="d-inline">
                         @csrf
@@ -153,91 +187,103 @@
                     </form>
                 @endif
 
-                {{-- 2. REGISTRAR VISITA DE DIAGNÓSTICO (Estado visit_scheduled) --}}
-                @if($ticket->status === 'visit_scheduled_confirmed')
-                    @if($isDiagnosticToday)
+                {{-- Registrar visita de diagnóstico --}}
+                @if($ticket->status === 'visit_scheduled_confirmed' && $diagnosticSchedule && $diagnosticDate)
+                    @if($isDiagnosticToday && !$hasDiagnosticReport)
                         <a href="{{ route('contractors.register-schedule-view', $ticket->id) }}"
                            class="btn btn-sm bg-purple text-white font-weight-bold shadow-sm">
-                            <i class="fas fa-file-signature mr-1"></i> Registrar Visita
+                            <i class="fas fa-file-signature mr-1"></i>
+                            Registrar Visita
                         </a>
-                    @else
-                        <button class="btn btn-sm btn-outline-secondary" disabled title="Disponible el {{ \Carbon\Carbon::parse($diagnosticSchedule->confirmed_at)->format('d/m/Y') }}">
-                            <i class="fas fa-lock mr-1"></i> Registrar Visita
+                    @elseif(!$isDiagnosticToday)
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled
+                                title="Disponible el {{ $diagnosticDate->format('d/m/Y') }}">
+                            <i class="fas fa-lock mr-1"></i>
+                            Registrar Visita
                         </button>
                     @endif
                 @endif
 
-                {{-- 3. COTIZAR (Si el sistema permite cotizar en este estado) --}}
+                {{-- Cotizar --}}
                 @if($ticket->can_quote)
-                    <button data-toggle="modal" data-target="#modalQuote-{{ $ticket->id }}" class="btn btn-primary btn-sm font-weight-bold">
-                        <i class="fas fa-file-invoice-dollar mr-1"></i> Cotizar
+                    <button data-toggle="modal"
+                            data-target="#modalQuote-{{ $ticket->id }}"
+                            class="btn btn-primary btn-sm font-weight-bold">
+                        <i class="fas fa-file-invoice-dollar mr-1"></i>
+                        Cotizar
                     </button>
                 @endif
 
-                {{-- 6. REGISTRAR FINALIZACIÓN DE TRABAJO (Estado work_scheduled) --}}
-                @if($ticket->status === 'work_scheduled_confirmed')
-                    @if($isWorkToday)
+                {{-- Iniciar trabajo --}}
+                @if($ticket->status === 'work_scheduled_confirmed' && $workSchedule && $workDate)
+                    @if($isWorkToday && !$hasWorkReport)
                         <form action="{{ route('start.work-schedule', $ticket->id) }}" method="POST">
                             @csrf
                             @method('PUT')
                             <button type="submit" class="btn btn-sm btn-success font-weight-bold shadow-sm">
-                                <i class="fas fa-check-double mr-1"></i> Iniciar Trabajo
+                                <i class="fas fa-play mr-1"></i>
+                                Iniciar Trabajo
                             </button>
                         </form>
-                    @else
-                        <button class="btn btn-sm btn-outline-secondary" disabled title="Disponible el {{ \Carbon\Carbon::parse($workSchedule->confirmed_at)->format('d/m/Y') }}">
-                            <i class="fas fa-lock mr-1"></i> Iniciar Trabajo
+                    @elseif(!$isWorkToday)
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled
+                                title="Disponible el {{ $workDate->format('d/m/Y') }}">
+                            <i class="fas fa-lock mr-1"></i>
+                            Iniciar Trabajo
                         </button>
                     @endif
                 @endif
 
-                {{-- 5. REGISTRAR FINALIZACIÓN DE TRABAJO (Estado work_scheduled) --}}
-                @if($ticket->status === 'in_progress')
-                    @if($isWorkToday)
+                {{-- Finalizar trabajo --}}
+                @if($ticket->status === 'in_progress' && $workSchedule && $workDate)
+                    @if($isWorkToday && !$hasWorkReport)
                         <a href="{{ route('contractors.register-schedule-view', $ticket->id) }}"
                            class="btn btn-sm btn-success font-weight-bold shadow-sm">
-                            <i class="fas fa-check-double mr-1"></i> Finalizar Trabajo
+                            <i class="fas fa-check-double mr-1"></i>
+                            Finalizar Trabajo
                         </a>
-                    @else
-                        <button class="btn btn-sm btn-outline-secondary" disabled title="Disponible el {{ \Carbon\Carbon::parse($workSchedule->confirmed_at)->format('d/m/Y') }}">
-                            <i class="fas fa-lock mr-1"></i> Finalizar Trabajo
+                    @elseif(!$isWorkToday)
+                        <button class="btn btn-sm btn-outline-secondary"
+                                disabled
+                                title="Disponible el {{ $workDate->format('d/m/Y') }}">
+                            <i class="fas fa-lock mr-1"></i>
+                            Finalizar Trabajo
                         </button>
                     @endif
                 @endif
 
-                {{-- 5. VER DETALLE (Siempre disponible) --}}
-                <button data-toggle="modal" data-target="#ticketDetail-{{ $ticket->id }}" class="btn bg-maroon text-white btn-sm font-weight-bold">
-                    <i class="fas fa-eye mr-1"></i> Ver Detalle
+                {{-- Ver detalle --}}
+                <button data-toggle="modal"
+                        data-target="#ticketDetail-{{ $ticket->id }}"
+                        class="btn bg-maroon text-white btn-sm font-weight-bold">
+                    <i class="fas fa-eye mr-1"></i>
+                    Ver Detalle
                 </button>
-
             </div>
         </div>
-
     </div>
 </div>
 
-{{-- Incluir Modales Necesarios --}}
 @include('partials.pqrs.contractors.detail', ['work' => $work])
 @include('partials.pqrs.contractors.modal-quote', ['work' => $work, 'contractor' => $contractor])
 
 <style>
-    .quote-badge { font-size:.75rem; padding: 4px 8px; }
+    .quote-badge { font-size:.75rem; padding:4px 8px; }
     .bg-purple { background-color:#6f42c1 !important; }
-    .bg-teal   { background-color:#20c997 !important; }
+    .bg-teal { background-color:#20c997 !important; }
     .bg-orange { background-color:#fd7e14 !important; }
     .bg-maroon { background-color:#800000 !important; }
-    .badge-purple { background-color: #6f42c1; }
-    
+    .badge-purple { background-color:#6f42c1; }
     .work-card {
-        transition: transform 0.2s ease;
-        border-radius: 10px;
-        overflow: hidden;
+        transition:transform .2s ease;
+        border-radius:10px;
+        overflow:hidden;
     }
-    .work-card:hover {
-        transform: translateY(-2px);
-    }
+    .work-card:hover { transform:translateY(-2px); }
     .btn-group .btn {
-        border-radius: 4px !important;
-        margin-bottom: 2px;
+        border-radius:4px !important;
+        margin-bottom:2px;
     }
 </style>

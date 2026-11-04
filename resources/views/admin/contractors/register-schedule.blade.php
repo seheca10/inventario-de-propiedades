@@ -320,7 +320,66 @@
         </div>
 
     </form>
-</div>
+
+    {{-- Add to Calendar Section --}}
+    <div class="mt-4 p-3 rounded-lg" style="background-color: #f8f9fa;">
+        <h6 class="font-weight-bold text-primary small mb-3">
+            <i class="fas fa-calendar mr-1"></i>
+            Agregar a tu calendario
+        </h6>
+        
+        @php
+            $calendarData = json_decode(session('calendarData', '{}'), true) ?? [];
+        @endphp
+        
+        @if(session('scheduleId'))
+            @php
+                $scheduleId = session('scheduleId');
+            @endphp>
+            
+            @if(isset($calendarData[$scheduleId]))
+                <div class="calendar-links-row">
+                    <div class="calendar-link-item">
+                        <a 
+                            href="{{ $calendarData[$scheduleId]['google'] }}" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            class="btn-sm calendar-btn google-btn"
+                            title="Agregar a Google Calendar"
+                        >
+                            <i class="fab fa-google-calendar mr-1 text-primary"></i>
+                            Google
+                        </a>
+                    </div>
+                    <div class="calendar-link-item">
+                        <a 
+                            href="{{ $calendarData[$scheduleId]['outlook'] }}" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            class="btn-sm calendar-btn outlook-btn"
+                            title="Agregar a Outlook Calendar"
+                        >
+                            <i class="fas fa-outlook text-info"></i>
+                            Outlook
+                        </a>
+                    </div>
+                    <div class="calendar-link-item">
+                        <a 
+                            href="data:text/calendar;charset=utf-8,{{ urlencode(substr($calendarData[$scheduleId]['apple'], 0, 200)) }}" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            class="btn-sm calendar-btn apple-btn"
+                            title="Agendar en Apple Calendar (iCal)"
+                        >
+                            <i class="fas fa-calendar-check text-success"></i>
+                            Apple
+                        </a>
+                    </div>
+                </div>
+            @endif
+        @endif
+    </div>
+    {{-- End Add to Calendar Section --}}
 
 @stop
 

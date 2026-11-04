@@ -51,6 +51,7 @@ class PqrsController extends Controller
      * Store a newly created resource in storage.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  PqrsService  $pqrsService
      * @return \Illuminate\Http\Response
      */
     public function store(Request $request, PqrsService $pqrsService)
@@ -118,6 +119,13 @@ class PqrsController extends Controller
         //
     }
 
+    /**
+     * Validar y actualizar un ticket PQRS.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Models\PqrsTicket  $ticket
+     * @return \Illuminate\Http\Response
+     */
     public function validateTicket(Request $request, PqrsTicket $ticket)
     {
         $request->validate([
@@ -155,6 +163,12 @@ class PqrsController extends Controller
         return redirect()->back()->with('success', 'Ticket validado correctamente. Ya puedes asignar un contratista.');
     }
 
+    /**
+     * Show the show-admin view for a ticket with full details including contracts, contractors, owners, and logs.
+     *
+     * @param  int  $id
+     * @return \Illuminate\Http\Response
+     */
     public function showTicket($id)
     {
         $ticket = PqrsTicket::with([
@@ -228,6 +242,12 @@ class PqrsController extends Controller
         return view('admin.pqrs.tenant.view-quote', compact('ticket', 'quote'));
     }
 
+    /**
+     * Aprobar una cotización y actualizar el estado del ticket y la cotización.
+     *
+     * @param  int  $quoteId
+     * @return \Illuminate\Http\Response
+     */
     public function approveQuote($quoteId)
     {
         $quote = TicketQuote::findOrFail($quoteId);
@@ -257,6 +277,12 @@ class PqrsController extends Controller
         /* return redirect()->back()->with('success', 'Cotización aprobada exitosamente.'); */
     }
 
+    /**
+     * Rechazar una cotización y actualizar el estado del ticket y la cotización.
+     *
+     * @param  int  $quoteId
+     * @return \Illuminate\Http\Response
+     */
     public function rejectQuote($quoteId)
     {
         $quote = TicketQuote::findOrFail($quoteId);
@@ -281,6 +307,14 @@ class PqrsController extends Controller
         return redirect()->back()->with('success', 'Cotización rechazada exitosamente.');
     }
 
+    /**
+     * Programar una visita diagnóstica o de trabajo para un ticket.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  int  $id
+     * @param  PqrsService  $pqrsService
+     * @return \Illuminate\Http\Response
+     */
     public function scheduleVisit(Request $request, $id, PqrsService $pqrsService)
     {
         $validatedData = $request->validate([
@@ -294,7 +328,16 @@ class PqrsController extends Controller
 
         $pqrsService->scheduleVisit($ticket, $validatedData);
 
-        return redirect()->route('pqrs.show-admin', $ticket->id)->with('successScheduleVisit', 'Opciones de visita programadas exitosamente.');
+        // Generar enlaces de calendario después de programar la visita
+        $schedules = $ticket->schedules()->get();
+        $calendarData = [];
+        foreach ($schedules as $schedule) {
+            $calendarData[$schedule->id] = CalendarService::generateAllCalendarLinks($schedule);
+        }
+
+        return redirect()->route('pqrs.show-admin', $ticket->id)
+            ->with('successScheduleVisit', 'Opciones de visita programadas exitosamente.')
+            ->with('calendarData', json_encode($calendarData));
     }
 
     public function showSchedule($id)
@@ -303,7 +346,13 @@ class PqrsController extends Controller
 
         $schedules = $ticket->schedules()->get();
 
-        return view('admin.pqrs.tenant.view-schedule', compact('ticket', 'schedules'));
+        // Obtener datos de calendario de las schedules
+        $calendarData = [];
+        foreach ($schedules as $schedule) {
+            $calendarData[$schedule->id] = CalendarService::generateAllCalendarLinks($schedule);
+        }
+
+        return view('admin.pqrs.tenant.view-schedule', compact('ticket', 'schedules', 'calendarData'));
     }
 
     public function confirmSchedule(Request $request, $id)
@@ -327,8 +376,8 @@ class PqrsController extends Controller
             'status' => $newStatus,
         ]);
 
-         //Crear log ticket
-         PqrstLog::create([
+        //Crear log ticket
+        PqrstLog::create([
             'ticket_id' => $ticket->id,
             'user_id' => auth()->id(),
             'event_type' => 'schedule_confirmed',
@@ -344,9 +393,28 @@ class PqrsController extends Controller
         $schedule->update([
             'selected_option' => $request->selectedOption,
             'confirmed_at_tenant' => now(),
-            'confirmed_at' => now(),
         ]);
 
+        // ENVIAR EMAIL Y WHATSAP CON ENLAZES DE CALENDARIO DESPUÉS DE CONFIRMAR
+        // Generar enlaces de calendario
+        $calendarLinks = CalendarService::generateAllCalendarLinks($schedule);
+
+        // Enviar email con enlaces de calendario
+        if ($ticket->tenant_email) {
+            // Mail class para notificación de visita programada
+            // Por ahora, logueamos que se debería enviar
+            // En producción: Mail::to($ticket->tenant_email)->send(new ScheduleScheduledMail($ticket, $schedule, $calendarLinks));
+        }
+
+        // Enviar WhatsApp con enlaces de calendario
+        if ($ticket->tenant_phone) {
+            $whatsappUrl = CalendarService::generateWhatsAppWithCalendar($schedule, 'scheduleConfirmed');
+            // Por ahora, logueamos el enlace
+            // En producción: se podría disparar un evento o colar en cola
+        }
+
+        // Actualizar confirmed_at_contractoro cuando el contratista confirma
+        // (lógica existente)
         return redirect()->back()->with('success', 'Visita programada confirmada exitosamente.');
     }
 
@@ -427,7 +495,7 @@ class PqrsController extends Controller
          *   type = 'work'       → 'finished'   (trabajo ejecutado, operativo cierra)
          *   type = 'diagnostic' → 'diagnosed'  (diagnóstico hecho, contratista cotiza)
          */
-        $newStatus = $schedule->type === 'work' ? 'finished' : 'diagnosed';
+        $newStatus = $schedule->type === 'work' ? 'finished' : 'quoted_pending';
         $ticket->update(['status' => $newStatus]);
     
         // ── Log ────────────────────────────────────────────────────────────────

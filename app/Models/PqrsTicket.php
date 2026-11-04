@@ -17,10 +17,6 @@ class PqrsTicket extends Model
 
     protected $fillable = [
         'ticket_number',
-        'contract_number',
-        'tenant_name',
-        'tenant_email',
-        'tenant_phone',
         'description',
         'category',
         'issue_type',
@@ -30,20 +26,33 @@ class PqrsTicket extends Model
         'completed_at',
         'closed_at',
         'owner_id',
+        'tenant_id',
+        'apartment_id',
     ];
 
     /**
      * Boot del modelo para lógicas automáticas.
+     * 
+     * NOTE: ticket_number generation has been moved to PqrsTicketObserver::created()
+     * to ensure deterministic format (PQRS-YYYY-NNNNN) and avoid duplicate generation.
+     * This boot() block is intentionally left commented as reference but does not execute.
+     * 
+     * Antes generaba ticket_number aleatorio con Str::random, pero el observer
+     * ahora genera uno basado en el ID del ticket, lo que es auditable y predecible.
      */
     protected static function boot()
     {
         parent::boot();
 
-        static::created(function ($ticket) {
-            $ticket->update([
-                'ticket_number' => 'PQRS-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 6)) . '-' . date('Y')
-            ]);
-        });
+        // NOTE: Moved to PqrsTicketObserver::created() for deterministic generation.
+        // This boot() block does not execute ticket_number generation.
+        // The observer generates deterministic: PQRS-YYYY-NNNNN
+        // Leaving this commented for reference but not executing:
+        // static::created(function ($ticket) {
+        //     $ticket->update([
+        //         'ticket_number' => 'PQRS-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 6)) . '-' . date('Y')
+        //     ]);
+        // });
     }
 
     /**
@@ -75,6 +84,14 @@ class PqrsTicket extends Model
     public function closure() : HasOne
     {
         return $this->hasOne(TicketClosure::class, 'id');
+    }
+
+    public function tenant() {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    public function apartment() {
+        return $this->belongsTo(Apartment::class);
     }
 
     /**
@@ -143,7 +160,7 @@ class PqrsTicket extends Model
                 'work_scheduled_tenant_choice', 'approvedContractor', 'quoted_pending_reminder'
             ]) => $this->formatPhone($this->current_contractor?->phone ?? ''),
 
-            default => $this->formatPhone($this->tenant_phone),
+            default => $this->formatPhone($this->tenant->phone),
         };
 
         // 2. DATOS DINÁMICOS
@@ -166,12 +183,12 @@ class PqrsTicket extends Model
         // 3. MENSAJES
         $message = match($actionType) {
             'default' => "Hola *{$agencyName}*, acabo de registrar el radicado *{$this->ticket_number}* para el inmueble del contrato *{$this->contract_number}*.",
-            'validated' => "Hola *{$this->tenant_name}*, tu reporte *{$this->ticket_number}* por *{$motivo}* fue recibido y validado por *{$agencyName}*.",
+            'validated' => "Hola *{$this->tenant->name}*, tu reporte *{$this->ticket_number}* por *{$motivo}* fue recibido y validado por *{$agencyName}*.",
             'assigned_pending_accept' => "Hola *{$this->current_contractor?->name}*, tienes un nuevo caso disponible (#{$this->ticket_number}). Por favor acéptalo aquí: \n{$urlContratista}",
-            'visitScheduled' => "Hola *{$this->tenant_name}*, por favor selecciona el horario para la *visita de diagnóstico* del reporte *{$this->ticket_number}*: \n{$urlAgenda}",
+            'visitScheduled' => "Hola *{$this->tenant->name}*, por favor selecciona el horario para la *visita de diagnóstico* del reporte *{$this->ticket_number}*: \n{$urlAgenda}",
             'scheduled' => "Hola *{$agencyName}*, el arrendatario del radicado *{$this->ticket_number}* ya eligió fecha de diagnóstico: *{$fechaDiag}*.",
             'scheduledContractor' => "Hola *{$this->current_contractor?->name}*, el arrendatario eligió fecha de *Diagnóstico* para el ticket *{$this->ticket_number}*.\n*Motivo:* {$motivo}\n*Fecha:* {$fechaDiag}\nConfirma aquí: \n{$urlContratista}",
-            'scheduledSuccessContractor' => "Hola *{$this->tenant_name}*, el técnico confirmó la visita de diagnóstico para el *{$fechaDiag}*.",
+            'scheduledSuccessContractor' => "Hola *{$this->tenant->name}*, el técnico confirmó la visita de diagnóstico para el *{$fechaDiag}*.",
             'diagnosed' => "Hola *{$agencyName}*, realicé el diagnóstico del radicado *{$this->ticket_number}* y procedo a cotizar.",
             'quoted_pending_reminder' => "Hola *{$this->current_contractor?->name}*, tienes pendiente la cotización del radicado *{$this->ticket_number}*: \n{$urlContratista}",
             
@@ -183,14 +200,14 @@ class PqrsTicket extends Model
             'approved' => "Hola *{$agencyName}*, he aprobado la cotización del radicado *{$this->ticket_number}*.",
             'rejected' => "Hola *{$agencyName}*, he rechazado el presupuesto del radicado *{$this->ticket_number}*.",
             'approvedContractor' => "Hola *{$this->current_contractor?->name}*, el presupuesto de *{$this->ticket_number}* fue *aprobado*. Se habilitará la agenda para el trabajo.",
-            'workScheduled' => "¡Buenas noticias *{$this->tenant_name}*! El presupuesto fue aprobado. Elige la fecha para el trabajo final: \n{$urlAgenda}",
+            'workScheduled' => "¡Buenas noticias *{$this->tenant->name}*! El presupuesto fue aprobado. Elige la fecha para el trabajo final: \n{$urlAgenda}",
             'work_scheduled_chosen' => "Hola *{$agencyName}*, el arrendatario eligió fecha de *trabajo*: *{$fechaTrabajo}*.",
             'work_scheduled_tenant_choice' => "Hola *{$this->current_contractor?->name}*, el arrendatario eligió fecha de *Trabajo* (#{$this->ticket_number}).\n*Fecha:* {$fechaTrabajo}\nConfirma aquí: \n{$urlContratista}",
             'work_scheduled_confirmed' => "Hola *{$this->current_contractor?->name}*, el arrendatario confirmó trabajo con N° *{$this->ticket_number} para la fecha del *{$fechaTrabajo}*. Revisa más información acá {$urlContratista}.",
             'work_reported' => "Hola *{$agencyName}*, el técnico reportó terminación de obra del radicado *{$this->ticket_number}*.",
             'finished' => "Hola *{$agencyName}*, he finalizado el trabajo del radicado *{$this->ticket_number}*.",
-            'completed' => "Hola *{$this->tenant_name}*, el técnico terminó el trabajo. ¿Estás conforme? Responde este mensaje.",
-            'closed' => "Hola *{$this->tenant_name}*, el radicado *{$this->ticket_number}* ha sido cerrado satisfactoriamente: \n{$urlPublica}",
+            'completed' => "Hola *{$this->tenant->name}*, el técnico terminó el trabajo. ¿Estás conforme? Responde este mensaje.",
+            'closed' => "Hola *{$this->tenant->name}*, el radicado *{$this->ticket_number}* ha sido cerrado satisfactoriamente: \n{$urlPublica}",
             default => "Hola, información sobre el radicado *{$this->ticket_number}* — *{$agencyName}*.",
         };
 

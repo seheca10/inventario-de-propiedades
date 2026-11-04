@@ -1,5 +1,5 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant_name ?? 'Usuario' }}
+# Hola, {{ $ticket->tenant->name ?? 'Usuario' }}
 
 Tu solicitu de **PQRS** con el número **{{ $ticket->ticket_number }}** ha sido asignada a uno de nuestros contratistas. Su nombre es {{ $contractor->user->name }}.
 

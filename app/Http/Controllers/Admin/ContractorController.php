@@ -108,7 +108,7 @@ class ContractorController extends Controller
 
         $pqrsService->generateQuote($ticket, $data, auth()->id(), $contractor->id);
 
-        return redirect()->route('contractors.admin')->with('success', 'Cotización generada exitosamente.');
+        return view('admin.contractors.home-contractor')->with('success', 'Cotización generada exitosamente.');
     }
 
     //Iniciar el trabajo de reparación
@@ -157,5 +157,14 @@ class ContractorController extends Controller
 
         return redirect()->route('contractors.admin')
             ->with('success', 'Trabajo finalizado correctamente.');
+    }
+
+    // Ver la informacion del contratista asi como la info de sus trabajos asignados
+    public function show(Contractor $contractor){
+
+        $contractor->load(['user', 'ticketAssignments', 'assignedTickets', 'reports']);
+
+        return view('admin.contractors.show-info-contractor', compact('contractor'));
+
     }
 }

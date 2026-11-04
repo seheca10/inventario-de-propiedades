@@ -486,35 +486,39 @@
                             <span class="text-danger small"><i class="fas fa-exclamation-circle mr-1"></i>Sin vincular</span>
                         @endif
                     </div>
-                    <div class="info-item">
+                    {{-- <div class="info-item">
                         <label>Contrato</label>
                         @if($ticket->contract_number)
                             <span class="badge badge-secondary px-2"># {{ $ticket->contract_number }}</span>
                         @else
                             <span class="text-danger small">Sin número</span>
                         @endif
-                    </div>
+                    </div> --}}
                 </div>
                 <div class="col-md-7 pl-4">
                     <div class="row">
                         <div class="col-6 mb-3">
                             <label class="info-label">Arrendatario</label>
-                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->tenant_name }}</p>
+                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->tenant->name }}</p>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="info-label">N° Documento</label>
+                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->tenant->document_number }}</p>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="info-label">Teléfono</label>
-                            <p class="mb-0 font-weight-bold">{{ $ticket->tenant_phone }}</p>
+                            <p class="mb-0 font-weight-bold">{{ $ticket->tenant->phone }}</p>
                         </div>
-                        <div class="col-12 mb-2">
+                        <div class="col-6 mb-2">
                             <label class="info-label">Email</label>
-                            <p class="mb-0 small text-muted">{{ $ticket->tenant_email }}</p>
+                            <p class="mb-0 small text-muted">{{ $ticket->tenant->email }}</p>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="mt-3 p-3 rounded" style="background:#f8f9fa; border-left:3px solid #dee2e6;">
                 <label class="info-label">Descripción del reporte</label>
-                <p class="mb-0 text-dark">{{ $ticket->description ?? 'Sin descripción proporcionada.' }}</p>
+                <p class="mb-0 text-black">{{ $ticket->description ?? 'Sin descripción proporcionada.' }}</p>
             </div>
         </div>
     </div>

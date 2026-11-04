@@ -2,13 +2,18 @@
 
 namespace App\Http\Livewire\Pqrs;
 
+use App\Imports\OwnersImport;
+use App\Models\Condominio;
 use Livewire\Component;
 use Livewire\WithPagination;
 use App\Models\Owner;
+use App\Models\Tenant;
+use Livewire\WithFileUploads;
+use Maatwebsite\Excel\Facades\Excel;
 
 class OwnerTable extends Component
 {
-    use WithPagination;
+    use WithPagination, WithFileUploads;
 
     // Lista
     public string $search = '';
@@ -19,10 +24,27 @@ class OwnerTable extends Component
     public string $phone   = '';
     public string $email   = '';
 
+    public $importFile = '';
+
+    // Campos para el formulario de añadir propiedad
+    public ?int $selectedCondominioId = null;
+    public ?int $ownerId = null;
+    public string $bloque = '';
+    public string $apartmentNumber = '';
+    public $condominios = [];
+
+    public string $tenantName = '';
+    public string $tenantDocumentType = '';
+    public string $tenantDocumentNumber = '';
+    public string $tenantEmail = '';
+    public string $tenantPhone = '';
+
     // UI
     public bool $showForm    = false;
     public bool $showConfirm = false;
     public ?int $deleteId    = null;
+    public bool $importing = false;
+    public bool $showAddPropertyForm = false;
 
     protected function rules(): array
     {
@@ -115,6 +137,82 @@ class OwnerTable extends Component
         $this->resetValidation();
     }
 
+    public function showImportForm(): void
+    {
+        $this->importing = true;
+    }
+
+    public function cancelImport(): void
+    {
+        $this->importing = false;
+        $this->importFile = null;
+    }
+
+    public function importOwners()
+    {
+        $this->validate([
+            'importFile' => 'required|file|mimes:xlsx,csv',
+        ])['importFile'];
+
+        $file = $this->importFile->store('temp');
+        
+        Excel::import(new OwnersImport, $file);
+        
+        session()->flash('success', 'Propietarios importados correctamente.');
+    }
+
+    // Mostrar formulario para agregar propiedad
+    public function showAddPropertyForm(int $id): void
+    {
+        $owner = Owner::findOrFail($id);
+        $this->showAddPropertyForm = true;
+        $this->ownerId = $owner->id;
+        $this->condominios = Condominio::orderBy('nombre')->get();
+    }
+
+    // Guardar propiedad
+    public function saveProperty(): void
+    {
+        $validatedData = $this->validate([
+            'selectedCondominioId' => 'required|exists:condominios,id',
+            'bloque' => 'required|string|max:50',
+            'apartmentNumber' => 'required|string|max:50',
+        ]);
+
+        $owner = Owner::findOrFail($this->ownerId);
+
+        $owner->apartments()->create([
+            'condominio_id' => $validatedData['selectedCondominioId'],
+            'bloque' => $validatedData['bloque'],
+            'numero_apartamento' => $validatedData['apartmentNumber'],
+        ]);
+
+        // Crear Inquilino
+        $tenant = Tenant::create([
+            'name' => $this->tenantName,
+            'document_type' => $this->tenantDocumentType,
+            'document_number' => $this->tenantDocumentNumber,
+            'email' => $this->tenantEmail,
+            'phone' => $this->tenantPhone,
+        ]);
+
+        // Asociar Inquilino al Apartamento en la tabla pivote
+        $apartment = $owner->apartments()->latest()->first();
+        $apartment->tenants()->attach($tenant->id);
+
+        session()->flash('success', 'Propiedad agregada correctamente.');
+
+        $this->reset(['selectedCondominioId', 'ownerId', 'bloque', 'apartmentNumber', 'tenantName', 'tenantDocumentType', 'tenantDocumentNumber', 'tenantEmail', 'tenantPhone']);
+        $this->showAddPropertyForm = false;      
+    }
+
+    // Cerrar formulario para agregar propiedad
+    public function closeAddPropertyForm(): void
+    {
+        $this->showAddPropertyForm = false;
+        $this->reset(['selectedCondominioId', 'ownerId', 'bloque', 'apartmentNumber']);
+    }
+
     public function render()
     {
         return view('livewire.pqrs.owner-table', [
@@ -124,7 +222,7 @@ class OwnerTable extends Component
                       ->orWhere('email', 'like', "%{$this->search}%")
                       ->orWhere('phone', 'like', "%{$this->search}%")
                 )
-                ->withCount('tickets')
+                ->withCount(['tickets', 'apartments'])
                 ->orderBy('name')
                 ->paginate(10),
         ]);

@@ -143,6 +143,28 @@
                 @endif
             @endforeach
 
+            @if ($createdTicket)
+                <div class="alert alert-success d-flex align-items-center">
+                    <span>
+                        <i class="fas fa-check-circle mr-1"></i>
+                        Ticket <strong>{{ $createdTicket }}</strong> creado correctamente.
+                    </span>
+                    @if ($createdWhatsapp)
+                        <a href="{{ $createdWhatsapp }}" target="_blank" class="btn btn-xs btn-success ml-3">
+                            <i class="fab fa-whatsapp mr-1"></i> Avisar al arrendatario
+                        </a>
+                    @endif
+                    <button type="button" class="close ml-auto" wire:click="dismissCreated">&times;</button>
+                </div>
+            @endif
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0 font-weight-bold">Tickets PQRS</h5>
+                <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createTicketModal">
+                    <i class="fas fa-plus mr-1"></i> Nuevo ticket
+                </button>
+            </div>
+
             {{-- Filtros --}}
             <div class="row mb-3 align-items-end">
                 <div class="col-md-4 mb-2 mb-md-0">
@@ -239,11 +261,11 @@
                             </td>
 
                             <td class="align-middle">
-                                <span class="font-weight-bold">{{ $ticket->tenant_name }}</span>
+                                <span class="font-weight-bold">{{ $ticket->tenant->name }}</span>
                             </td>
 
                             <td class="align-middle">
-                                <small>{{ $ticket->tenant_phone }}</small>
+                                <small>{{ $ticket->tenant->phone }}</small>
                             </td>
 
                             {{-- Prioridad --}}
@@ -325,6 +347,21 @@
 
         </div>
     </div>
+
+    {{-- MODAL: CREAR TICKET --}}
+    <div class="modal fade" id="createTicketModal" tabindex="-1" role="dialog" data-backdrop="static" wire:ignore>
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                @livewire('pqrs.admin-create-form')
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('close-create-modal', () => {
+            $('#createTicketModal').modal('hide');
+        });
+    </script>
 
     {{-- CSS del componente --}}
     <style>

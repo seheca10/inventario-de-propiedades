@@ -1,5 +1,5 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant_name }}
+# Hola, {{ $ticket->tenant->name }}
 
 Te informamos que el contratista asignado ha registrado la cotización para el reporte técnico asociado a tu solicitud.
 

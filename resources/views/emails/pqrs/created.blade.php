@@ -1,5 +1,5 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant_name ?? 'Usuario' }}
+# Hola, {{ $ticket->tenant->name ?? 'Usuario' }}
 
 Hemos recibido tu solicitud de **PQRS** con el número **{{ $ticket->ticket_number }}**.
 

@@ -7,39 +7,58 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <div class="modal-body">
 
-         <form action="{{ route('pqrs.assignments', $ticket->id) }}" method="post">
-            @csrf
+      <form action="{{ route('pqrs.assignments', $ticket->id) }}" method="post">
+        @csrf
+        <div class="modal-body">
 
-            <div class="form-group">
-                
-                <select name="contractor_id"class="form-control">
-                    <option selected disabled>Seleccione el contratista</option>
-                    @foreach ($contractors as $contractor)
-                        <option value="{{ $contractor->id }}">{{ $contractor->name }}</option>
-                    @endforeach
-                </select>
+          <!-- Subcomponente Livewire -->
+          @livewire('pqrs.modals.create-contractor')
 
-                @error('contractor_id')
-                    <span class="text-danger text-sm">{{ $message }}</span>
-                @enderror
-            </div>
+          <div class="form-group mt-3">
+              <label class="font-weight-bold">Contratista <span class="text-danger">*</span></label>
+              
+              <!-- Se agrega el id="contractor_select" para identificarlo con JavaScript -->
+              <select name="contractor_id" id="contractor_select" class="form-control">
+                  <option selected disabled>Seleccione el contratista</option>
+                  @foreach ($contractors as $contractor)
+                      <option value="{{ $contractor->id }}">{{ $contractor->name }}</option>
+                  @endforeach
+              </select>
 
-            <div class="form-group">
-                <small><i>El ticket sera asignado al contratista y el arrendatario será notificado de este proceso.</i></small>
-            </div>
-        
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-        <button type="submit" class="btn btn-success"
-                wire:click="save">
-            Asignar
-        </button>
+              @error('contractor_id')
+                  <span class="text-danger text-sm">{{ $message }}</span>
+              @enderror
+          </div>
 
-        </form>
-      </div>
+          <div class="form-group">
+              <small><i>El ticket será asignado al contratista y el arrendatario será notificado de este proceso.</i></small>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
+          <button type="submit" class="btn btn-success">Asignar</button>
+        </div>
+      </form>
+
     </div>
   </div>
 </div>
+
+<!-- JavaScript para inyectar la opción creada sin recargar -->
+<script>
+    window.addEventListener('contractorAdded', event => {
+        const select = document.getElementById('contractor_select');
+        
+        // Extraer los datos enviados desde Livewire
+        const contractorId = event.detail.id;
+        const contractorName = event.detail.name;
+
+        // Crear el nuevo elemento <option>
+        const newOption = new Option(contractorName, contractorId, true, true);
+        
+        // Inyectarlo al select
+        select.add(newOption);
+    });
+</script>

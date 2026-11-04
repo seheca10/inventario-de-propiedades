@@ -4,32 +4,99 @@ namespace App\Services;
 
 use App\Mail\GenerateTicketQuote;
 use App\Mail\PqrsTicketCreated;
+use App\Services\CalendarService;
 use App\Models\Contractor;
 use App\Models\PqrsTicket;
 use App\Models\PqrstLog;
 use App\Models\TicketAssignment;
 use App\Models\TicketQuote;
 use App\Models\TicketSchedule;
+use App\Models\Tenant;
+use App\Models\Apartment;
+use App\Models\Owner;
+use App\Modelss\APartmentTenant;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class PqrsService
 {
-    public function create($validatedData)
+    
+    public function create($validatedData, $source = 'admin', $userId = null)
     {
-        $ticket = PqrsTicket::create($validatedData + [
-            'ticket_number' => 'TEMP',
-            'contract_number' => $validatedData['contract_number'] ?? null,
-            'description'     => $validatedData['description'] ?? '',
-            'status'          => 'created',
-            'priority'        => 'medium',
-            'category'        => $validatedData['category'] ?? 'General',
-        ]);
+        return DB::transaction(function () use ($validatedData, $source, $userId) {
 
-        // Enviar correo al usuario confirmando la creación del ticket
-        Mail::to($ticket->tenant_email)->send(new PqrsTicketCreated($ticket));
+            // 1. Buscar al arrendatario por su documento
+            $tenant = Tenant::where(
+                'document_number',
+                trim($validatedData['tenant_document_number'])
+            )->first();
 
-        return $ticket;
+            // 2. Si no existe, registrar sus datos
+            if (!$tenant) {
+                $tenant = Tenant::create([
+                    'document_number' => trim(
+                        $validatedData['tenant_document_number']
+                    ),
+                    'document_type' => $validatedData['tenant_document_type']
+                        ?? 'cedula',
+                    'name' => $validatedData['tenant_name'],
+                    'email' => $validatedData['tenant_email'],
+                    'phone' => $validatedData['tenant_phone'],
+                ]);
+            }
+
+            // 3. Obtener el apartamento existente seleccionado
+            $apartment = Apartment::with(['owner', 'condominio'])
+                ->whereKey($validatedData['apartment_id'])
+                ->where('owner_id', $validatedData['owner_id'])
+                ->firstOrFail();
+
+            // 4. Comprobar que el apartamento tenga propietario
+            $owner = $apartment->owner;
+
+            if (!$owner) {
+                throw new \RuntimeException(
+                    'El apartamento seleccionado no tiene propietario asociado.'
+                );
+            }
+
+            // 5. Comprobar la relación activa del arrendatario
+            // Si ya existe, no duplicarla.
+            $hasActiveRelation = $tenant->apartments()
+                ->where('apartments.id', $apartment->id)
+                ->wherePivot('active', true)
+                ->exists();
+
+            if (!$hasActiveRelation) {
+                $tenant->apartments()->attach($apartment->id, [
+                    'active' => true,
+                ]);
+            }
+
+            // 6. Crear el ticket con los datos de la propiedad existente
+            $ticket = PqrsTicket::create([
+                'ticket_number' => 'TEMP',
+                'contract_number' => $validatedData['contract_number'] ?? null,
+                'tenant_id' => $tenant->id,
+                'tenant_name' => $tenant->name,
+                'tenant_email' => $tenant->email,
+                'tenant_phone' => $tenant->phone,
+                'apartment_id' => $apartment->id,
+                'owner_id' => $owner->id,
+                'category' => $validatedData['category'] ?? 'General',
+                'issue_type' => $validatedData['issue_type'],
+                'description' => $validatedData['description'] ?? '',
+                'status' => 'created',
+                'priority' => $validatedData['priority'] ?? 'medium',
+            ]);
+
+            // 7. Enviar notificación
+            Mail::to($ticket->tenant_email)
+                ->send(new PqrsTicketCreated($ticket));
+
+            return $ticket;
+        });
     }
 
     public function canQuote(PqrsTicket $ticket): bool
@@ -231,18 +298,21 @@ class PqrsService
         ]);
 
         foreach ($options as $option) {
-            TicketSchedule::create([
+            $schedule = TicketSchedule::create([
                 'ticket_id' => $ticket->id,
                 'type' => $validatedData['type'],
                 'scheduled_at' => $option,
             ]);
+
+            // Generar enlaces de calendario para cada schedule creado
+            CalendarService::generateAllCalendarLinks($schedule);
         }
 
         PqrstLog::create([
             'ticket_id' => $ticket->id,
             'user_id' => auth()->id(),
             'event_type' => 'visit_scheduled',
-            'description' => 'El operador envio propuesta de una visita técnica.',
+            'description' => 'El operador envío propuesta de una visita técnica.',
             'old_values' => [],
             'new_values' => [
                 'option_1' => $validatedData['option_1'],

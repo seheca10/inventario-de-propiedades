@@ -10,11 +10,18 @@ class Table extends Component
 {
     use WithPagination;
 
+    protected $paginationTheme = 'bootstrap';
+
     public string $search    = '';
     public string $status    = '';
     public string $priority  = '';
     public string $sortField = 'created_at';
     public string $sortDir   = 'desc';
+
+    public ?string $createdTicket   = null;
+    public ?string $createdWhatsapp = null;
+
+    protected $listeners = ['ticketCreated' => 'onTicketCreated'];
 
     // Resetear paginación al filtrar
     public function updatingSearch()   { $this->resetPage(); }
@@ -33,16 +40,33 @@ class Table extends Component
         $this->resetPage();
     }
 
+    public function onTicketCreated(string $ticketNumber, ?string $whatsapp = null): void
+    {
+        $this->createdTicket   = $ticketNumber;
+        $this->createdWhatsapp = $whatsapp;
+        $this->resetPage();
+    }
+
+    public function dismissCreated(): void
+    {
+        $this->reset(['createdTicket', 'createdWhatsapp']);
+    }
+
     public function render()
     {
+        $search = trim($this->search);
+
         $query = PqrsTicket::query()
-            ->when($this->search, fn($q) =>
-                $q->where('ticket_number', 'like', "%{$this->search}%")
-                  ->orWhere('tenant_name',   'like', "%{$this->search}%")
-                  ->orWhere('contract_number','like', "%{$this->search}%")
-            )
-            ->when($this->status,   fn($q) => $q->where('status',   $this->status))
-            ->when($this->priority, fn($q) => $q->where('priority', $this->priority))
+            ->with('tenant')
+            ->when($search, fn ($q) => $q->where(function ($q) use ($search) {
+                $q->where('ticket_number', 'like', "%{$search}%")
+                ->orWhere('contract_number', 'like', "%{$search}%")
+                ->orWhereHas('tenant', fn ($t) => $t
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('document_number', 'like', "%{$search}%"));
+            }))
+            ->when($this->status,   fn ($q) => $q->where('status',   $this->status))
+            ->when($this->priority, fn ($q) => $q->where('priority', $this->priority))
             ->orderBy($this->sortField, $this->sortDir);
 
         // Conteos para el semáforo
