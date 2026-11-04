@@ -31,6 +31,8 @@ class RoleSeeder extends Seeder
         'inventories.create' => [self::ADMIN, self::AGENT],
         'inventories.show' => [self::ADMIN, self::AGENT, self::ASSISTANT],
         'inventories.delete' => [self::ADMIN],
+        // Sin este permiso, un agente solo edita sus propios inventarios (InventarioPolicy).
+        'inventories.edit-any' => [self::ADMIN],
         'templates.manage' => [self::ADMIN, self::AGENT],
 
         // Propietarios, arrendatarios y condominios

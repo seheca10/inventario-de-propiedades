@@ -99,15 +99,21 @@ class InventarioController extends Controller
 
     public function informacionPropiedad(Inventario $inventario)
     {
+        $this->authorize('update', $inventario);
+
         return view('inventarios.informacion-propiedad', compact('inventario'));
     }
 
     public function informacionHabitacion(Propiedad $propiedad)
     {
+        $this->authorize('update', $propiedad->inventario);
+
         return view('inventarios.habitaciones.create', compact('propiedad'));
     }
 
     public function observacionPropiedad(Propiedad $propiedad) {
+        $this->authorize('update', $propiedad->inventario);
+
         return view('inventarios.propiedad.observaciones', compact('propiedad'));
     }
 
@@ -118,6 +124,8 @@ class InventarioController extends Controller
 
     public function informacionBanos(Propiedad $propiedad)
     {
+        $this->authorize('update', $propiedad->inventario);
+
         return view('inventarios.banos.create', compact('propiedad'));
     }
 
@@ -142,6 +150,8 @@ class InventarioController extends Controller
 
     public function editnewFormatInventory($inventory)
     {
+        $this->authorize('update', Inventario::findOrFail($inventory));
+
         return view('inventarios.nuevo.editar', compact('inventory'));
     }
 }

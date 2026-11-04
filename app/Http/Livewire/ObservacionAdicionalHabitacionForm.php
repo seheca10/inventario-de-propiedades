@@ -2,6 +2,8 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use Livewire\Component;
 use App\Models\ObservacionAdicionalHabitacion;
 use Illuminate\Support\Facades\Storage;
@@ -9,7 +11,7 @@ use Livewire\WithFileUploads;
 
 class ObservacionAdicionalHabitacionForm extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     public $observaciones = [];
     public $propiedad;
@@ -56,6 +58,8 @@ class ObservacionAdicionalHabitacionForm extends Component
 
     public function guardarObservaciones()
     {
+        $this->authorizePropiedadEdit($this->propiedad);
+
         $this->validate($this->rules);
 
         foreach ($this->observaciones as $observacion) {

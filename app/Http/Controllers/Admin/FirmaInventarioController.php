@@ -21,6 +21,8 @@ class FirmaInventarioController extends Controller
             'tipo_firma_arrendador'   => 'required|in:digital,imagen',
         ]);
 
+        $this->authorize('update', Inventario::findOrFail($request->inventario_id));
+
         $firmaArrendatario = $this->procesarFirma(
             $request,
             'arrendatario',
@@ -91,6 +93,8 @@ class FirmaInventarioController extends Controller
     // ─── Vistas ───────────────────────────────────────────────────────────────
     public function signDocument(Inventario $inventario)
     {
+        $this->authorize('update', $inventario);
+
         return view('inventarios.sign-document', compact('inventario'));
     }
 

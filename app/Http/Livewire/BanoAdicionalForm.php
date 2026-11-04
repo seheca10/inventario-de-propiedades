@@ -2,6 +2,8 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use App\Models\BanoAdicional;
@@ -9,7 +11,7 @@ use App\Models\Habitacion;
 
 class BanoAdicionalForm extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     // ─── Estado principal ─────────────────────────────────────────────────────
     public $propiedadId;
@@ -120,6 +122,8 @@ class BanoAdicionalForm extends Component
     // ─── Ciclo de vida ────────────────────────────────────────────────────────
     public function mount($propiedadId): void
     {
+        $this->authorizePropiedadEdit($propiedadId);
+
         $this->propiedadId  = $propiedadId;
         $this->habitaciones = Habitacion::where('propiedad_id', $propiedadId)->get()->toArray();
         $this->banos[]      = $this->getDefaults();
@@ -202,8 +206,10 @@ class BanoAdicionalForm extends Component
     
     public function save(): void
     {
+        $this->authorizePropiedadEdit($this->propiedadId);
+
         $this->validate();
-    
+
         foreach ($this->banos as $i => $bano) {
     
             // Si no pertenece a una habitación,

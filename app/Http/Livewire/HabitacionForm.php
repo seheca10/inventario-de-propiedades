@@ -2,13 +2,15 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use App\Models\Habitacion;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 class HabitacionForm extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     // ─── Estado principal ─────────────────────────────────────────────────────
     public $propiedad;
@@ -78,6 +80,8 @@ class HabitacionForm extends Component
     // ─── Ciclo de vida ────────────────────────────────────────────────────────
     public function mount($propiedad): void
     {
+        $this->authorizePropiedadEdit($propiedad);
+
         $this->propiedad      = $propiedad->id;
         $this->habitaciones[] = $this->getDefaults();
         $this->evidencias[]   = [];
@@ -144,6 +148,8 @@ class HabitacionForm extends Component
     // ─── Guardar ─────────────────────────────────────────────────────────────
     public function save(): void
     {
+        $this->authorizePropiedadEdit($this->propiedad);
+
         $this->validate();
 
         foreach ($this->habitaciones as $i => $hab) {

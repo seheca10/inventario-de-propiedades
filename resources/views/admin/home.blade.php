@@ -92,15 +92,23 @@
               
                             <td>
               
-                              @switch($inventario->getEstado())
+                              @php $estado = $inventario->getEstado(); @endphp
+                              @switch($estado)
                                 @case('pendiente_propiedad')
-                                  <a href="{{ route('informacionPropiedad', $inventario) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
-                                  @break
                                 @case('pendiente_habitaciones')
-                                  <a href="{{ route('informacionHabitaciones', $inventario) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
-                                  @break
                                 @case('pendiente_firma')
-                                  <a href="{{ route('sign-document', $inventario) }}" class="badge badge-success"><i class="fas fa-pen-fancy"></i> FIRMAR</a>
+                                  @can('update', $inventario)
+                                    @if ($estado === 'pendiente_propiedad')
+                                      <a href="{{ route('informacionPropiedad', $inventario) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
+                                    @elseif ($estado === 'pendiente_habitaciones')
+                                      {{-- La ruta espera la propiedad, no el inventario --}}
+                                      <a href="{{ route('informacionHabitaciones', $inventario->propiedad) }}" class="badge badge-success"><i class="fas fa-hand-point-right"></i> Continuar</a>
+                                    @else
+                                      <a href="{{ route('sign-document', $inventario) }}" class="badge badge-success"><i class="fas fa-pen-fancy"></i> FIRMAR</a>
+                                    @endif
+                                  @else
+                                    <span class="badge badge-light text-muted"><i class="fas fa-hourglass-half"></i> En proceso</span>
+                                  @endcan
                                   @break
                                 @default
                                   <a href="{{ route('view-document', $inventario) }}" class="badge badge-primary" target="_blank"><i class="fas fa-eye"></i> VER</a>

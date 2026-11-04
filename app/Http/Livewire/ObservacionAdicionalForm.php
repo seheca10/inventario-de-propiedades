@@ -2,6 +2,8 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use Livewire\Component;
 use App\Models\ObservacionAdicional;
 use Illuminate\Support\Facades\Storage;
@@ -10,7 +12,7 @@ use App\Models\Propiedad;
 
 class ObservacionAdicionalForm extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     public $inventario;
     public $imagen_evidencia;
@@ -41,6 +43,8 @@ class ObservacionAdicionalForm extends Component
 
     public function guardarObservaciones()
     {
+        $this->authorizeInventarioEdit($this->inventario);
+
         $this->validate();
 
         $this->message = '';

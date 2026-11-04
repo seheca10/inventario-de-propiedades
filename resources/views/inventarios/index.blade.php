@@ -178,19 +178,20 @@
                                     <i class="fas fa-cloud-download-alt"></i>
                                 </a>
 
-                                {{-- Editar --}}
-                                <a href="{{ route('inventarios.editar', $inventario) }}"
-                                class="btn btn-sm btn-warning"
-                                title="Editar">
-                                    <i class="fas fa-edit"></i>
-                                </a>
+                                {{-- Editar y firmar: solo el agente dueño o quien tenga inventories.edit-any --}}
+                                @can('update', $inventario)
+                                    <a href="{{ route('inventarios.editar', $inventario) }}"
+                                    class="btn btn-sm btn-warning"
+                                    title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
 
-                                {{-- Firmar --}}
-                                <a href="{{ route('sign-document', $inventario) }}"
-                                class="btn btn-sm btn-info"
-                                title="Firmar">
-                                    <i class="fas fa-signature"></i>
-                                </a>
+                                    <a href="{{ route('sign-document', $inventario) }}"
+                                    class="btn btn-sm btn-info"
+                                    title="Firmar">
+                                        <i class="fas fa-signature"></i>
+                                    </a>
+                                @endcan
 
                             </div>
                         </td>

@@ -2,6 +2,8 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use App\Models\Propiedad;
@@ -9,7 +11,7 @@ use Illuminate\Support\Arr;
 
 class FormStepPropiedad extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     // ─── Estado del formulario ────────────────────────────────────────────────
     public int $currentStep = 1;
@@ -62,6 +64,8 @@ class FormStepPropiedad extends Component
     // ─── Montaje ──────────────────────────────────────────────────────────────
     public function mount($inventario)
     {
+        $this->authorizeInventarioEdit($inventario);
+
         $this->inventario = $inventario->id;
         $this->initSecciones();
     }
@@ -279,6 +283,8 @@ class FormStepPropiedad extends Component
     // ─── Submit final ─────────────────────────────────────────────────────────
     public function submit(): void
     {
+        $this->authorizeInventarioEdit($this->inventario);
+
         $data = array_merge(
             ['inventario_id' => $this->inventario],
             $this->entrada,

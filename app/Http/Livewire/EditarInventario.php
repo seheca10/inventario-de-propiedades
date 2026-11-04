@@ -2,6 +2,8 @@
 
 namespace App\Http\Livewire;
 
+use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
+
 use App\Models\Inventario;
 use App\Models\Propiedad;
 use App\Models\Habitacion;
@@ -16,7 +18,7 @@ use Livewire\WithFileUploads;
 
 class EditarInventario extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, AuthorizesInventoryEdits;
 
     public $habitaciones = [];
     public $banosAdicionales = [];
@@ -120,6 +122,8 @@ class EditarInventario extends Component
 
     public function mount($inventarioId)
     {
+        $this->authorizeInventarioEdit($inventarioId);
+
         $this->inventarioId = $inventarioId;
         $this->paso = 1;
         $this->condominios = Condominio::orderBy('nombre')->get();
@@ -569,6 +573,8 @@ class EditarInventario extends Component
 
     public function guardarInventario(): void
     {
+        $this->authorizeInventarioEdit($this->inventarioId);
+
         /* $this->validate(); */
         $this->validarCamposInspeccion();
 

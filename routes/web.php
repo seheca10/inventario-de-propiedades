@@ -93,14 +93,18 @@ Route::middleware('auth')->group(function () use ($permissionResource, $inventor
         Route::get('diligenciar/nuevo/inventario', [InventarioController::class, 'newFormatInventory'])->name('inventarios.diligenciar');
         Route::get('editar/inventario/{inventory}', [InventarioController::class, 'editnewFormatInventory'])->name('inventarios.editar');
         Route::get('sign-document/{inventario}', [FirmaInventarioController::class, 'signDocument'])->name('sign-document');
-    });
 
-    Route::middleware('can:inventories.list')->group(function () {
-        Route::get('show/observation/inventory/{inventario}', [InventarioController::class, 'verObservaciones'])->name('ver-observacion');
+        // Flujo v1 de diligenciamiento por partes (propiedad → habitaciones → baños).
+        // Aunque son GET, cargan formularios que escriben. Además del permiso, el
+        // controlador exige ser dueño del inventario (InventarioPolicy::update).
         Route::get('/inventarios/informacion-de-la-propiedad/{inventario}', [InventarioController::class, 'informacionPropiedad'])->name('informacionPropiedad');
         Route::get('/inventarios/informacion-de-la-propiedad/observaciones/{propiedad}', [InventarioController::class, 'observacionPropiedad'])->name('observacionPropiedad');
         Route::get('/informacion-propiedad/habitaciones/{propiedad}', [InventarioController::class, 'informacionHabitacion'])->name('informacionHabitaciones');
         Route::get('/informacion-propiedad/baños/{propiedad}', [InventarioController::class, 'informacionBanos'])->name('informacionBanos');
+    });
+
+    Route::middleware('can:inventories.list')->group(function () {
+        Route::get('show/observation/inventory/{inventario}', [InventarioController::class, 'verObservaciones'])->name('ver-observacion');
         Route::get('view-signed-document/{inventario}', [FirmaInventarioController::class, 'viewSignedDocument'])->name('view-document');
         Route::get('download-signed-document/{inventario}', [FirmaInventarioController::class, 'exportToPdf'])->name('download-document');
     });

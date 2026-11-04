@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Inventario;
 use App\Models\PqrsTicket;
+use App\Policies\InventarioPolicy;
 use App\Policies\PqrsTicketPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 
@@ -17,6 +19,7 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
+        Inventario::class => InventarioPolicy::class,
         PqrsTicket::class => PqrsTicketPolicy::class,
     ];
 
