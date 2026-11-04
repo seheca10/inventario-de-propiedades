@@ -78,6 +78,34 @@ class Inventario extends Model
         return $this->hasMany(ObservacionAdicional::class);
     }
 
+    /**
+     * Secciones sin tabla propia (balcón, patio, estudio...), en el orden de la plantilla.
+     */
+    public function seccionesExtra()
+    {
+        return $this->hasMany(InventarioSeccionExtra::class)->orderBy('orden');
+    }
+
+    public function plantilla()
+    {
+        return $this->belongsTo(InventoryTemplate::class, 'plantilla_id');
+    }
+
+    /**
+     * Nombre del condominio. La columna `condominio` guarda el id (como texto);
+     * si no corresponde a un registro, se muestra el valor tal cual (datos v1).
+     */
+    public function getNombreCondominioAttribute(): string
+    {
+        $valor = (string) $this->getAttribute('condominio');
+
+        if (ctype_digit($valor)) {
+            return Condominio::withTrashed()->find((int) $valor)?->nombre ?? $valor;
+        }
+
+        return $valor;
+    }
+
     public function getEstado()
     {
         if (!$this->propiedad) {
@@ -92,7 +120,4 @@ class Inventario extends Model
         return 'firmado';
     }
 
-    public function condominio() {
-        return $this->belongsTo(Condominio::class, 'condominio_id', 'id');
-    }
 }
