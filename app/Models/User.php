@@ -48,6 +48,11 @@ class User extends Authenticatable
         return $this->hasOne(AgenteInmobiliario::class);
     }
 
+    public function owner()
+    {
+        return $this->hasOne(Owner::class);
+    }
+
     public function inventarios()
     {
         return $this->hasMany(Inventario::class);

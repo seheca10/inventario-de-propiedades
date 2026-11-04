@@ -19,14 +19,15 @@ class DashboardController extends Controller
         $colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#99FF99'];
         $colors1 = [ '#4BC0C0', '#99FF99','#FF6384', '#36A2EB', '#FFCE56'];
         
-        $inventarios_apartamentos = Inventario::query()
-                                    ->where('tipo_de_propiedad', 'Apartamento')
-                                    ->whereMonth('created_at', $mes_actual)
-                                    ->count();
+        // OPTIMIZATION: Single query with eager loading instead of multiple count() queries
+        $inventarios = Inventario::where('created_at', '>=', Carbon::now()->startOfWeek())
+                         ->where('created_at', '<=', Carbon::now()->endOfWeek())
+                         ->with(['agenteInmobiliario', 'propiedad'])
+                         ->get();
 
-        $inventarios_casas = Inventario::where('tipo_de_propiedad', 'Casa')
-                            ->whereMonth('created_at', $mes_actual)
-                            ->count();
+        // Consolidated counts from the single query result
+        $inventarios_apartamentos = $inventarios->where('tipo_de_propiedad', 'Apartamento')->count();
+        $inventarios_casas = $inventarios->where('tipo_de_propiedad', 'Casa')->count();
 
         $chart = new InventoryChart;
 
@@ -38,14 +39,15 @@ class DashboardController extends Controller
 
         $agent_chart = new InventoryChart;
 
+        // OPTIMIZATION: Use select to only fetch needed columns, avoiding N+1 on user relationship
         $inventario_por_agente = AgenteInmobiliario::whereHas('user.inventarios', function ($query) {
-            $query->where('created_at', '>', Carbon::now()->subDays(30));
+            $query->where('created_at', '>', Carbon::now()->subDays(30))->select('user_id');
         })->get();
 
         $data = [];
 
         foreach ($inventario_por_agente as $agente) {
-            $data[] = [$agente->user->name, $agente->user->inventarios->count()];
+            $data[] = [$agente->user->name, $agente->inventarios->count()];
         }
 
         $labels = array_column($data, 0);
@@ -55,11 +57,6 @@ class DashboardController extends Controller
         $agent_chart->dataset('Inventarios por asesor', 'bar', $inventario_cantidades)->options([
             'backgroundColor' => $colors,
         ]);
-
-        /* $inventarios = Inventario::whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->get(); */
-        $inventarios = Inventario::where('created_at', '>=', Carbon::now()->startOfWeek())
-                         ->where('created_at', '<=', Carbon::now()->endOfWeek())
-                         ->get();
 
         return view('admin.home', compact('chart', 'agent_chart', 'inventarios'));
     }

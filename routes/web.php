@@ -98,7 +98,22 @@ Route::put('/tickets/{ticket}/finalizar', [App\Http\Controllers\Admin\Contractor
 Route::post('pqrs/ticket/close/{ticket}', [App\Http\Controllers\Admin\PqrsController::class, 'closeTicket'])->name('pqrs.close')->middleware('auth');
 
 //Gestion de proietarios
-Route::get('owners/list', [App\Http\Controllers\Admin\OwnerController::class, 'index'])->name('owners.list')->middleware('auth');
+Route::get('propietarios/lista', [App\Http\Controllers\Admin\OwnerController::class, 'index'])->name('owners.list')->middleware('auth');
+
+// Gestión de Arrendatarios
+Route::get('arrendatarios/lista', [App\Http\Controllers\Admin\TenantController::class, 'index'])->name('tenants.list')->middleware('auth');
 
 // Ruta pública para que el arrendatario consulte su estado
 Route::get('/ticket-status/{ticket}', [App\Http\Controllers\Admin\PqrsController::class, 'publicStatus'])->name('pqrs.public-status');
+
+//Gestion de la plantilla de inventarios
+Route::get('inventory-templates', [App\Http\Controllers\Admin\InventarioController::class, 'manageTemplates'])->name('inventory-templates.index')->middleware('auth');
+Route::get('inventory-templates/{template}/items', [App\Http\Controllers\Admin\InventarioController::class, 'showItems'])->name('inventory-templates.items')->middleware('auth');
+Route::get('inventory-templates/create', [App\Http\Controllers\Admin\InventarioController::class, 'createTemplate'])->name('inventory-templates.create')->middleware('auth');
+
+// Diligenciamiento del nuevo inventario
+Route::get('diligenciar/nuevo/inventario', [App\Http\Controllers\Admin\InventarioController::class, 'newFormatInventory'])->name('inventarios.diligenciar')->middleware('auth');
+Route::get('editar/inventario/{inventory}', [App\Http\Controllers\Admin\InventarioController::class, 'editnewFormatInventory'])->name('inventarios.editar')->middleware('auth');
+
+// Ruta para que ver las propiedes del propietario
+Route::get('/propietarios/show/info/{owner}', [App\Http\Controllers\Admin\OwnerController::class, 'showProperties'])->name('owners.show')->middleware('auth');

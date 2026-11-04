@@ -18,6 +18,10 @@ class LoginController extends Controller
             return redirect()->route('contractors.admin');
         }
 
+        if ($user->hasRole('Agente Inmobiliario')) {
+            return redirect()->route('inventarios.index');
+        }
+
         return redirect()->route('dashboard');
     }
 

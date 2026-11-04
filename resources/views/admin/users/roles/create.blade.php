@@ -1,36 +1,64 @@
 <div class="modal fade" id="createRole" tabindex="-1" role="dialog" aria-labelledby="createRole" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-        <div class="modal-header">
-            <h5 class="modal-title" id="exampleModalLabel">Añadir un nuevo rol de usuario</h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-        <div class="modal-body">
-            <form action="{{ route('roles.store') }}" method="POST">
-                @csrf
-                <div class="form-group">
-                    <label for="exampleFormControlInput1">Nombre del rol</label>
-                    <input type="text" class="form-control" id="name" name="name">
-                </div>
+        <div class="modal-content border-0 shadow">
+            
+            {{-- MODAL HEADER --}}
+            <div class="modal-header bg-light border-bottom py-3">
+                <h5 class="modal-title font-weight-bold text-dark" id="exampleModalLabel">
+                    <i class="fas fa-user-plus text-success mr-2"></i> Añadir un nuevo rol de usuario
+                </h5>
+                <button type="button" class="close text-secondary" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
 
-                <div class="form-group">
+            {{-- MODAL BODY --}}
+            <div class="modal-body px-4 py-4">
+                <form action="{{ route('roles.store') }}" method="POST">
+                    @csrf
+                    
+                    {{-- Nombre del rol --}}
+                    <div class="form-group mb-4">
+                        <label for="name" class="font-weight-bold text-secondary">
+                            <i class="fas fa-shield-alt text-muted mr-1"></i> Nombre del rol
+                        </label>
+                        <input type="text" class="form-control shadow-sm" id="name" name="name" placeholder="Ej. Administrador, Editor..." required>
+                    </div>
 
-                    @foreach ($permisos as $permiso)
-                        <div class="form-check form-check-inline">
-                            <input type="checkbox" class="form-check-input" name="permisos[]" value="{{ $permiso->id }}">
-                            <label class="form-check-label" for="{{ $permiso->id }}">{{ $permiso->name }}</label>
+                    {{-- Permisos asignados --}}
+                    <div class="form-group mb-4">
+                        <label class="font-weight-bold text-secondary d-block mb-2">
+                            <i class="fas fa-key text-muted mr-1"></i> Asignar Permisos
+                        </label>
+                        
+                        <div class="card bg-light border-0 p-3" style="max-height: 250px; overflow-y: auto;">
+                            <div class="row">
+                                @foreach ($permisos as $permiso)
+                                    <div class="col-md-6 mb-2">
+                                        <div class="custom-control custom-checkbox">
+                                            <input type="checkbox" class="custom-control-input" id="permiso-{{ $permiso->id }}" name="permisos[]" value="{{ $permiso->id }}">
+                                            <label class="custom-control-label text-dark font-weight-normal" for="permiso-{{ $permiso->id }}">
+                                                {{ $permiso->name }}
+                                            </label>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
-                    @endforeach
-                </div>
+                    </div>
 
-                  <button type="submit" class="btn btn-sm btn-primary">Crear</button>
-            </form>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Cerrar</button>
-        </div>
+                    {{-- Botones de acción dentro del formulario --}}
+                    <div class="d-flex justify-content-end align-items-center border-top pt-3 mt-4" style="gap: 0.5rem;">
+                        <button type="button" class="btn btn-sm btn-secondary px-3 shadow-sm" data-dismiss="modal">
+                            <i class="fas fa-times mr-1"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-sm btn-success px-4 shadow-sm">
+                            <i class="fas fa-save mr-1"></i> Crear Rol
+                        </button>
+                    </div>
+                </form>
+            </div>
+
         </div>
     </div>
 </div>

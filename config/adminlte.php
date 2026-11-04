@@ -339,6 +339,19 @@ return [
                     'text' => 'Documentos',
                     'url' => '#',
                 ],
+                [
+                    'text' => 'Plantillas',
+                    'url' => 'inventory-templates',
+                ],
+                [
+                    'text' => 'Habitaciones',
+                    'url' => 'habitaciones',
+                ],
+
+                [
+                    'text' => 'Entrega de llaves',
+                    'url' => 'entrega-de-llaves',
+                ],
             ],
         ],
 
@@ -355,11 +368,30 @@ return [
         ],
 
         [
+            'text' => 'Propietarios',
+            'url' => 'propietarios/lista',
+            'icon' => 'fas fa-users',
+        ],
+
+        [
             'text' => 'Condominios',
             'url' => 'condominios',
             'icon' => 'fas fa-building',
-            'can' => 'condominios.list',
+            /* 'can' => 'condominios.list', */
         ],
+
+        [
+            'text' => 'Arrendatarios',
+            'url' => 'arrendatarios/lista',
+            'icon' => 'fas fa-users-cog',
+        ],
+
+        [
+            'text' => 'Contratistas',
+            'url' => 'contractors',
+            'icon' => 'fas fa-hard-hat',
+        ],
+
         [
             'header' => 'AJUSTES',
             'can' => 'users.list',

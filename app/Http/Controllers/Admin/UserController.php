@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\AgenteInmobiliario;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
@@ -75,25 +76,33 @@ class UserController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
-        $user->update([
-            'name' => $request->input('name'),
+        // 1. Actualizar datos básicos
+        $userData = [
+            'name'  => $request->input('name'),
             'email' => $request->input('email'),
-        ]);
+        ];
 
-        $user->save();
+        // Actualizar contraseña solo si el campo no viene vacío
+        if ($request->filled('password')) {
+            $userData['password'] = Hash::make($request->input('password'));
+        }
 
-        $user->assignRole($request->input('rol'));
+        $user->update($userData);
 
-        if($user->agenteInmobiliario)
-        {
-            $agente = AgenteInmobiliario::find($user->agenteInmobiliario->id);
+        // 2. Sincronizar el rol (syncRoles elimina los roles anteriores y asigna el nuevo)
+        if ($request->filled('rol')) {
+            $role = Role::findById($request->input('rol'));
+            $user->syncRoles([$role]);
+        }
 
-            $agente->update([
-                'nombre' => $request->input('name'),
+        // 3. Actualizar datos del agente inmobiliario si existe la relación
+        if ($user->agenteInmobiliario) {
+            $user->agenteInmobiliario->update([
+                'nombre'         => $request->input('name'),
                 'identificacion' => $request->input('identificacion'),
-                'telefono' => $request->input('telefono')
+                'telefono'       => $request->input('telefono'),
             ]);
         }
 
