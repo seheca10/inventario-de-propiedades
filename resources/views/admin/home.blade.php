@@ -15,7 +15,7 @@
                     <p class="text-center font-weight-bold">Inventarios por tipo de propiedad</p>
                 </div>
                 <div class="card-body">
-                    {!! $chart->container() !!}
+                    <canvas id="grafico-tipos" height="220"></canvas>
                 </div>
             </div>
         </div>
@@ -26,7 +26,7 @@
                     <p class="text-center font-weight-bold">Cantidad de inventarios por asesor en los ultimos 30 días</p>
                 </div>
                 <div class="card-body">
-                    {!! $agent_chart->container() !!}
+                    <canvas id="grafico-asesores" height="220"></canvas>
                 </div>
             </div>
         </div>
@@ -132,8 +132,25 @@
 
 @section('js')
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.1/Chart.min.js" charset="utf-8"></script>
-    {!! $chart->script() !!}
-    {!! $agent_chart->script() !!}
+    <script>
+        // Datos calculados en DashboardController (sin el paquete consoletvs/charts, abandonado).
+        (function () {
+            const tipos = @json($graficoTipos);
+            const asesores = @json($graficoAsesores);
+
+            new Chart(document.getElementById('grafico-tipos'), {
+                type: 'pie',
+                data: { labels: tipos.labels, datasets: [{ data: tipos.data, backgroundColor: tipos.colors }] },
+                options: { responsive: true }
+            });
+
+            new Chart(document.getElementById('grafico-asesores'), {
+                type: 'bar',
+                data: { labels: asesores.labels, datasets: [{ label: 'Inventarios', data: asesores.data, backgroundColor: asesores.colors }] },
+                options: { responsive: true, legend: { display: false }, scales: { yAxes: [{ ticks: { beginAtZero: true, precision: 0 } }] } }
+            });
+        })();
+    </script>
     <script>        
         $(document).ready(function() {
             $('#inventarios').DataTable({

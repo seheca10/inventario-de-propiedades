@@ -15,26 +15,23 @@
 
             {{-- MODAL BODY --}}
             <div class="modal-body px-4 py-4">
-                {!! Form::model($condominio, ['route' => ['condominios.update', $condominio->id], 'method' => 'PUT']) !!}
-
-                    {{-- Nota: Laravel Collective ya incluye el @method('PUT') internamente, pero el @csrf es recomendado para mayor seguridad --}}
+                <form method="POST" action="{{ route('condominios.update', $condominio->id) }}">
                     @csrf
+                    @method('PUT')
 
                     {{-- Nombre del condominio --}}
                     <div class="form-group mb-4">
-                        {!! Form::label('nombre', 'Nombre del condominio', ['class' => 'font-weight-bold text-secondary']) !!}
+                        <label for="nombre-{{ $condominio->id }}" class="font-weight-bold text-secondary">Nombre del condominio</label>
                         <div class="input-group">
                             <div class="input-group-prepend">
                                 <span class="input-group-text bg-light border-right-0 text-muted">
                                     <i class="fas fa-home"></i>
                                 </span>
                             </div>
-                            {!! Form::text('nombre', null, [
-                                'class' => 'form-control shadow-sm border-left-0 ' . ($errors->has('nombre') ? 'is-invalid' : ''), 
-                                'required' => 'required',
-                                'placeholder' => 'Ej. Condominio Los Pinos',
-                                'id' => 'nombre-' . $condominio->id
-                            ]) !!}
+                            <input type="text" name="nombre" id="nombre-{{ $condominio->id }}"
+                                   value="{{ old('nombre', $condominio->nombre) }}"
+                                   class="form-control shadow-sm border-left-0 @error('nombre') is-invalid @enderror"
+                                   required placeholder="Ej. Condominio Los Pinos">
                             
                             @error('nombre')
                                 <span class="invalid-feedback" role="alert">
@@ -54,7 +51,7 @@
                         </button>
                     </div>
 
-                {!! Form::close() !!}
+                </form>
             </div>
 
         </div>
