@@ -15,44 +15,85 @@ class PqrsTicket extends Model
 
     protected $table = 'pqrs_tickets';
 
+    /**
+     * `status` y sus fechas NO son asignables en masa: solo PqrsWorkflow los cambia.
+     * ticket_number y public_token los genera PqrsTicketObserver.
+     */
     protected $fillable = [
-        'ticket_number',
         'description',
         'category',
         'issue_type',
-        'status',
         'priority',
-        'assigned_at',
-        'completed_at',
-        'closed_at',
+        'source',
+        'created_by',
+        'contract_number',
         'owner_id',
         'tenant_id',
         'apartment_id',
+        'reporter_name',
+        'reporter_document',
+        'reporter_email',
+        'reporter_phone',
+        'condominio_id',
+        'reported_block',
+        'reported_unit',
+        'cancellation_reason',
     ];
 
-    /**
-     * Boot del modelo para lógicas automáticas.
-     * 
-     * NOTE: ticket_number generation has been moved to PqrsTicketObserver::created()
-     * to ensure deterministic format (PQRS-YYYY-NNNNN) and avoid duplicate generation.
-     * This boot() block is intentionally left commented as reference but does not execute.
-     * 
-     * Antes generaba ticket_number aleatorio con Str::random, pero el observer
-     * ahora genera uno basado en el ID del ticket, lo que es auditable y predecible.
-     */
-    protected static function boot()
-    {
-        parent::boot();
+    protected $hidden = [
+        'public_token',
+    ];
 
-        // NOTE: Moved to PqrsTicketObserver::created() for deterministic generation.
-        // This boot() block does not execute ticket_number generation.
-        // The observer generates deterministic: PQRS-YYYY-NNNNN
-        // Leaving this commented for reference but not executing:
-        // static::created(function ($ticket) {
-        //     $ticket->update([
-        //         'ticket_number' => 'PQRS-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ'), 0, 6)) . '-' . date('Y')
-        //     ]);
-        // });
+    protected $casts = [
+        'assigned_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'closed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+    ];
+
+    public const SOURCE_TENANT = 'tenant';
+    public const SOURCE_STAFF = 'staff';
+
+    public function condominio(): BelongsTo
+    {
+        return $this->belongsTo(Condominio::class);
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Correo de contacto: el del arrendatario verificado o, si aún no se vincula,
+     * el que digitó quien radicó.
+     */
+    public function getContactEmailAttribute(): ?string
+    {
+        return $this->tenant?->email ?: $this->reporter_email;
+    }
+
+    public function getContactPhoneAttribute(): ?string
+    {
+        return $this->tenant?->phone ?: $this->reporter_phone;
+    }
+
+    public function getContactNameAttribute(): ?string
+    {
+        return $this->tenant?->name ?: $this->reporter_name;
+    }
+
+    public function getIsOpenAttribute(): bool
+    {
+        return ! in_array($this->status, \App\Services\Pqrs\PqrsWorkflow::FINAL_STATUSES, true);
+    }
+
+    /**
+     * URL pública del ticket para el arrendatario (sin login, con token secreto).
+     */
+    public function getPublicUrlAttribute(): string
+    {
+        return route('pqrs.public.show', $this->public_token);
     }
 
     /**
@@ -78,12 +119,12 @@ class PqrsTicket extends Model
 
     public function rating() : HasOne
     {
-        return $this->hasOne(TicketRating::class, 'id');
+        return $this->hasOne(TicketRating::class, 'ticket_id');
     }
 
     public function closure() : HasOne
     {
-        return $this->hasOne(TicketClosure::class, 'id');
+        return $this->hasOne(TicketClosure::class, 'ticket_id');
     }
 
     public function tenant() {
@@ -92,19 +133,6 @@ class PqrsTicket extends Model
 
     public function apartment() {
         return $this->belongsTo(Apartment::class);
-    }
-
-    /**
-     * Genera la URL dinámica de WhatsApp (wa.me) con texto predefinido 
-     * para que el Admin o el Contratista la usen desde el panel a costo cero.
-     * * @param string $actionType ('assigned', 'quoted', 'completed')
-     * @return string
-     */
-
-    //Token para las urls que se usaran en los enlaces de WhatsApp y que solo seran validos por un tiempo limitado para seguridad
-    public function getTokenAttribute()
-    {
-        return '?token=' . Str::random(40);
     }
 
     /**

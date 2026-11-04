@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Services\Pqrs;
+
+use App\Exceptions\InvalidPqrsTransition;
+use App\Models\PqrsTicket;
+use App\Models\PqrstLog;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Flujo regulado de un ticket PQRS.
+ *
+ * Es la única puerta para cambiar el estado de un ticket: define qué pasos
+ * existen, desde qué estados se permiten, quién los realiza y deja cada paso
+ * registrado en la bitácora (pqrst_logs). La autorización (quién PUEDE pedir el
+ * paso) se resuelve antes, en rutas/policies/tokens; aquí solo se garantiza que
+ * el paso sea coherente con el estado del ticket.
+ *
+ *   created → validated → assigned_pending_accept → assigned
+ *     → visit_scheduled → visit_scheduled_confirmed → diagnosed → quoted
+ *     → approved | rejected
+ *         rejected → (operador) diagnosed [recotizar] | assigned_pending_accept [reasignar] | cancelled
+ *     → work_scheduled → work_scheduled_confirmed → in_progress → finished → closed
+ *   Cualquier estado abierto → cancelled (solo operador).
+ */
+class PqrsWorkflow
+{
+    public const CREATED = 'created';
+    public const VALIDATED = 'validated';
+    public const ASSIGNED_PENDING_ACCEPT = 'assigned_pending_accept';
+    public const ASSIGNED = 'assigned';
+    public const VISIT_SCHEDULED = 'visit_scheduled';
+    public const VISIT_CONFIRMED = 'visit_scheduled_confirmed';
+    public const DIAGNOSED = 'diagnosed';
+    public const QUOTED = 'quoted';
+    public const APPROVED = 'approved';
+    public const REJECTED = 'rejected';
+    public const WORK_SCHEDULED = 'work_scheduled';
+    public const WORK_CONFIRMED = 'work_scheduled_confirmed';
+    public const IN_PROGRESS = 'in_progress';
+    public const FINISHED = 'finished';
+    public const CLOSED = 'closed';
+    public const CANCELLED = 'cancelled';
+
+    public const FINAL_STATUSES = [self::CLOSED, self::CANCELLED];
+
+    // Quién realiza cada paso (queda en la bitácora como `source`).
+    public const ACTOR_OPERATOR = 'operator';
+    public const ACTOR_CONTRACTOR = 'contractor';
+    public const ACTOR_TENANT = 'tenant';
+    public const ACTOR_OWNER = 'owner';
+
+    /**
+     * paso => [desde, hacia, actor, descripción para la bitácora].
+     * `from` = null significa "cualquier estado abierto".
+     */
+    public const TRANSITIONS = [
+        'validate' => [
+            'from' => [self::CREATED],
+            'to' => self::VALIDATED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador validó la información del ticket.',
+        ],
+        'assign' => [
+            // Asignación inicial, o reasignación mientras no acepta / tras un rechazo.
+            'from' => [self::VALIDATED, self::ASSIGNED_PENDING_ACCEPT, self::REJECTED],
+            'to' => self::ASSIGNED_PENDING_ACCEPT,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador asignó el ticket a un contratista.',
+        ],
+        'accept' => [
+            'from' => [self::ASSIGNED_PENDING_ACCEPT],
+            'to' => self::ASSIGNED,
+            'actor' => self::ACTOR_CONTRACTOR,
+            'label' => 'El contratista aceptó el ticket.',
+        ],
+        'propose_visit' => [
+            // Se permite volver a proponer mientras el arrendatario no elige.
+            'from' => [self::ASSIGNED, self::VISIT_SCHEDULED],
+            'to' => self::VISIT_SCHEDULED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador propuso fechas para la visita de diagnóstico.',
+        ],
+        'choose_visit' => [
+            'from' => [self::VISIT_SCHEDULED],
+            'to' => self::VISIT_CONFIRMED,
+            'actor' => self::ACTOR_TENANT,
+            'label' => 'El arrendatario eligió la fecha de la visita de diagnóstico.',
+        ],
+        'report_diagnosis' => [
+            'from' => [self::VISIT_CONFIRMED],
+            'to' => self::DIAGNOSED,
+            'actor' => self::ACTOR_CONTRACTOR,
+            'label' => 'El contratista registró el diagnóstico.',
+        ],
+        'submit_quote' => [
+            'from' => [self::DIAGNOSED],
+            'to' => self::QUOTED,
+            'actor' => self::ACTOR_CONTRACTOR,
+            'label' => 'El contratista cargó la cotización.',
+        ],
+        'approve_quote' => [
+            'from' => [self::QUOTED],
+            'to' => self::APPROVED,
+            'actor' => self::ACTOR_OWNER,
+            'label' => 'El propietario aprobó la cotización.',
+        ],
+        'reject_quote' => [
+            'from' => [self::QUOTED],
+            'to' => self::REJECTED,
+            'actor' => self::ACTOR_OWNER,
+            'label' => 'El propietario rechazó la cotización.',
+        ],
+        'request_requote' => [
+            'from' => [self::REJECTED],
+            'to' => self::DIAGNOSED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador solicitó una nueva cotización al contratista.',
+        ],
+        'propose_work' => [
+            'from' => [self::APPROVED, self::WORK_SCHEDULED],
+            'to' => self::WORK_SCHEDULED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador propuso fechas para ejecutar el trabajo.',
+        ],
+        'choose_work' => [
+            'from' => [self::WORK_SCHEDULED],
+            'to' => self::WORK_CONFIRMED,
+            'actor' => self::ACTOR_TENANT,
+            'label' => 'El arrendatario eligió la fecha del trabajo.',
+        ],
+        'start_work' => [
+            'from' => [self::WORK_CONFIRMED],
+            'to' => self::IN_PROGRESS,
+            'actor' => self::ACTOR_CONTRACTOR,
+            'label' => 'El contratista inició el trabajo.',
+        ],
+        'finish_work' => [
+            'from' => [self::IN_PROGRESS],
+            'to' => self::FINISHED,
+            'actor' => self::ACTOR_CONTRACTOR,
+            'label' => 'El contratista reportó el trabajo como finalizado.',
+        ],
+        'close' => [
+            'from' => [self::FINISHED],
+            'to' => self::CLOSED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador cerró el ticket.',
+        ],
+        'cancel' => [
+            'from' => null,
+            'to' => self::CANCELLED,
+            'actor' => self::ACTOR_OPERATOR,
+            'label' => 'El operador canceló el ticket.',
+        ],
+    ];
+
+    /**
+     * Columna de fecha que se marca al llegar a cada estado.
+     */
+    private const TIMESTAMP_ON_STATUS = [
+        self::ASSIGNED_PENDING_ACCEPT => 'assigned_at',
+        self::FINISHED => 'completed_at',
+        self::CLOSED => 'closed_at',
+        self::CANCELLED => 'cancelled_at',
+    ];
+
+    public function can(PqrsTicket $ticket, string $transition): bool
+    {
+        $definition = self::TRANSITIONS[$transition] ?? null;
+
+        if ($definition === null) {
+            return false;
+        }
+
+        if ($definition['from'] === null) {
+            return ! in_array($ticket->status, self::FINAL_STATUSES, true);
+        }
+
+        return in_array($ticket->status, $definition['from'], true);
+    }
+
+    /**
+     * Pasos disponibles en el estado actual, opcionalmente filtrados por actor.
+     * Sirve para que las vistas muestren solo los botones que aplican.
+     *
+     * @return array<int, string>
+     */
+    public function availableTransitions(PqrsTicket $ticket, ?string $actor = null): array
+    {
+        return array_values(array_filter(
+            array_keys(self::TRANSITIONS),
+            fn (string $transition) => $this->can($ticket, $transition)
+                && ($actor === null || self::TRANSITIONS[$transition]['actor'] === $actor)
+        ));
+    }
+
+    /**
+     * Ejecuta un paso: valida el estado, corre los efectos del paso (crear
+     * cotización, agenda, etc.), actualiza el ticket y registra la bitácora,
+     * todo en una sola transacción. Si algo falla, nada queda a medias.
+     *
+     * @param  array<string, mixed>  $context  Datos del paso para la bitácora.
+     * @param  callable|null  $effects  fn (PqrsTicket $ticket): void
+     *
+     * @throws InvalidPqrsTransition
+     */
+    public function apply(
+        PqrsTicket $ticket,
+        string $transition,
+        ?User $user = null,
+        array $context = [],
+        ?callable $effects = null
+    ): PqrsTicket {
+        if (! isset(self::TRANSITIONS[$transition])) {
+            throw new InvalidPqrsTransition("Paso PQRS desconocido: {$transition}.");
+        }
+
+        return DB::transaction(function () use ($ticket, $transition, $user, $context, $effects) {
+            // Bloquea la fila: dos clics simultáneos no pueden aplicar el mismo paso dos veces.
+            $ticket = PqrsTicket::whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $this->can($ticket, $transition)) {
+                throw new InvalidPqrsTransition(sprintf(
+                    'No se puede "%s" un ticket en estado "%s".',
+                    $transition,
+                    $ticket->status_label
+                ));
+            }
+
+            $definition = self::TRANSITIONS[$transition];
+            $fromStatus = $ticket->status;
+
+            if ($effects !== null) {
+                $effects($ticket);
+            }
+
+            $ticket->status = $definition['to'];
+
+            if ($column = self::TIMESTAMP_ON_STATUS[$definition['to']] ?? null) {
+                $ticket->{$column} = now();
+            }
+
+            $ticket->save();
+
+            PqrstLog::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user?->id,
+                'event_type' => $transition,
+                'description' => $definition['label'],
+                'old_values' => ['status' => $fromStatus],
+                'new_values' => ['status' => $definition['to']] + $context,
+                'metadata' => [],
+                'source' => $definition['actor'],
+                'ip_address' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            return $ticket;
+        });
+    }
+}
