@@ -38,11 +38,11 @@ class CondominioController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate();
+        $request->validate([
+            'nombre' => 'required|string'
+        ]);
 
-        Condominio::create($request->validate([
-            'nombre' => ['required','string'],
-        ]));
+        Condominio::create($request->all());
             
         return redirect()->route('condominios.index')
                         ->with('success','Condominio creado exitósamente.');

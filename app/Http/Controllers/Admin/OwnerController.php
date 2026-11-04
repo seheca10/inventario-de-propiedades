@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Imports\OwnersImport;
 use Illuminate\Http\Request;
 use App\Mail\QuoteReadyForOwner;
+use App\Models\Owner;
 use App\Models\PqrsTicket;
 use App\Models\PqrstLog;
 use App\Models\TicketQuote;
 use Illuminate\Support\Facades\Mail;
+use Maatwebsite\Excel\Excel;
 
 class OwnerController extends Controller
 {
@@ -148,5 +151,26 @@ class OwnerController extends Controller
         abort_if($quote->access_token !== $token, 403, 'Enlace inválido o expirado.');
  
         return $quote;
+    }
+
+    // Funcion para importar propietarios desde un archivo Excel
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:2048',
+        ]);
+
+        $file = $request->file('file');
+
+        // Importar los propietarios usando la clase OwnersImport
+        Excel::import(new OwnersImport, $file);
+
+        // Redirigir con un mensaje de éxito
+        return redirect()->route('owners.list')->with('success', 'Propietarios importados exitosamente.');
+    }
+
+    // Ver las propiedades del propietario
+    public function showProperties(Owner $owner){
+        return view('admin.owners.show', compact('owner'));
     }
 }

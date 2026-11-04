@@ -22,4 +22,9 @@ class Condominio extends Model
     {
         return $this->belongsTo(Inventario::class);
     }
+
+    public function apartments()
+    {
+        return $this->hasMany(Apartment::class, 'condominio_id');
+    }
 }

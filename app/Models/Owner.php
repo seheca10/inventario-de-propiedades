@@ -12,7 +12,6 @@ class Owner extends Model
     protected $table = 'owners';
 
     protected $fillable = [
-        'user_id',
         'name',
         'email',
         'phone',
@@ -40,5 +39,10 @@ class Owner extends Model
     {
         $clean = preg_replace('/[^0-9]/', '', $this->phone ?? '');
         return str_starts_with($clean, '57') ? $clean : '57' . $clean;
+    }
+
+    public function apartments()
+    {
+        return $this->hasMany(Apartment::class, 'owner_id');
     }
 }
