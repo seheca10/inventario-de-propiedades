@@ -230,13 +230,15 @@ class TemplateBuilder extends Component
     
     private function determinarTipoPorArea(string $areaTipo, string $areaNombre): string
     {
-        // 1. Distinguir la Principal
-        if (str_contains($areaNombre, 'Alcoba Principal') || (str_contains($areaNombre, 'Principal') && (str_contains($areaNombre, 'Habitaci') || str_contains($areaNombre, 'Alcoba')))) {
-            return 'alcoba_principal';
-        }
-        
+        // 1. Distinguir la Principal. El baño se evalúa primero porque su título
+        //    ("Baño Alcoba Principal") también contiene "Alcoba Principal"; al revés,
+        //    el baño se cargaba como alcoba y al guardar se perdía un baño del conteo.
         if (str_contains($areaNombre, 'Baño Principal') || str_contains($areaNombre, 'Bano Principal') || (str_contains($areaNombre, 'Principal') && (str_contains($areaNombre, 'Baño') || str_contains($areaNombre, 'Bano')))) {
             return 'bano_principal';
+        }
+
+        if (str_contains($areaNombre, 'Alcoba Principal') || (str_contains($areaNombre, 'Principal') && (str_contains($areaNombre, 'Habitaci') || str_contains($areaNombre, 'Alcoba')))) {
+            return 'alcoba_principal';
         }
 
         // 2. Distinguir las Adicionales
