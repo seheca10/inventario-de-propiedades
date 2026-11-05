@@ -101,6 +101,10 @@ class DocumentoInventarioTest extends TestCase
         $respuesta = $this->actingAs($this->agente)->get(route('download-document', $inventario))->assertOk();
         $this->assertSame('application/pdf', $respuesta->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF', $respuesta->getContent());
+
+        // Las imágenes deben quedar DENTRO del PDF (logo con transparencia = imagen + máscara, más la foto).
+        // DomPDF descarta en silencio los data: URI si el protocolo no está permitido en config/dompdf.php.
+        $this->assertGreaterThanOrEqual(3, substr_count($respuesta->getContent(), '/Subtype /Image'));
     }
 
     public function test_missing_photo_is_skipped_instead_of_printing_a_broken_image(): void
