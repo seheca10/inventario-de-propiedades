@@ -52,7 +52,7 @@ class ContractorsAdmin extends Component
         $this->name = $contractor->name;
         $this->email = $contractor->email;
         $this->phone = $contractor->phone;
-        $this->dispatchBrowserEvent('show-edit-modal');
+        $this->dispatch('show-edit-modal');
     }
 
     public function save(){
@@ -86,7 +86,7 @@ class ContractorsAdmin extends Component
             session()->flash('success', 'Contractor created successfully.');
         }
 
-        $this->dispatchBrowserEvent('hide-modal');
+        $this->dispatch('hide-modal');
     }
 
     public function render()

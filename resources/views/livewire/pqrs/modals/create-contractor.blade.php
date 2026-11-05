@@ -28,7 +28,7 @@
                     <input
                         type="text"
                         class="form-control form-control-sm @error('name') is-invalid @enderror"
-                        wire:model.defer="name"
+                        wire:model="name"
                         placeholder="Ej: Carlos Gómez"
                     >
                     @error('name')
@@ -41,7 +41,7 @@
                     <input
                         type="email"
                         class="form-control form-control-sm @error('email') is-invalid @enderror"
-                        wire:model.defer="email"
+                        wire:model="email"
                         placeholder="correo@ejemplo.com"
                     >
                     @error('email')
@@ -54,7 +54,7 @@
                     <input
                         type="text"
                         class="form-control form-control-sm @error('phone') is-invalid @enderror"
-                        wire:model.defer="phone"
+                        wire:model="phone"
                         placeholder="Ej: 3001234567"
                     >
                     @error('phone')
@@ -70,7 +70,7 @@
                             type="text"
                             id="contractor-password"
                             class="form-control @error('password') is-invalid @enderror"
-                            wire:model.defer="password"
+                            wire:model="password"
                             placeholder="Genera una contraseña"
                         >
 

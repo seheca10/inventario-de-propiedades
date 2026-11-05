@@ -48,13 +48,13 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <div>
                                 <label for="reporter_document" class="{{ $labelClass }}">Número de cédula <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model.defer="reporter_document" id="reporter_document" class="{{ $inputClass }}" placeholder="Ej. 1047123456" autocomplete="off">
+                                <input type="text" wire:model="reporter_document" id="reporter_document" class="{{ $inputClass }}" placeholder="Ej. 1047123456" autocomplete="off">
                                 @error('reporter_document') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
 
                             <div>
                                 <label for="reporter_name" class="{{ $labelClass }}">Nombre completo <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model.defer="reporter_name" id="reporter_name" class="{{ $inputClass }}" placeholder="Ej. Juan Pérez" autocomplete="name">
+                                <input type="text" wire:model="reporter_name" id="reporter_name" class="{{ $inputClass }}" placeholder="Ej. Juan Pérez" autocomplete="name">
                                 @error('reporter_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
 
@@ -64,14 +64,14 @@
                                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                                         <span class="text-sm font-semibold text-gray-400">+57</span>
                                     </div>
-                                    <input type="tel" wire:model.defer="reporter_phone" id="reporter_phone" class="{{ $inputClass }} pl-14" placeholder="300 123 4567" autocomplete="tel">
+                                    <input type="tel" wire:model="reporter_phone" id="reporter_phone" class="{{ $inputClass }} pl-14" placeholder="300 123 4567" autocomplete="tel">
                                 </div>
                                 @error('reporter_phone') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
 
                             <div>
                                 <label for="reporter_email" class="{{ $labelClass }}">Correo electrónico <span class="text-red-600">*</span></label>
-                                <input type="email" wire:model.defer="reporter_email" id="reporter_email" class="{{ $inputClass }}" placeholder="usuario@correo.com" autocomplete="email">
+                                <input type="email" wire:model="reporter_email" id="reporter_email" class="{{ $inputClass }}" placeholder="usuario@correo.com" autocomplete="email">
                                 @error('reporter_email') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                             </div>
                         </div>
@@ -81,7 +81,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         <div>
                             <label for="condominio_id" class="{{ $labelClass }}">Condominio <span class="text-red-600">*</span></label>
-                            <select wire:model.defer="condominio_id" id="condominio_id" class="{{ $inputClass }}">
+                            <select wire:model="condominio_id" id="condominio_id" class="{{ $inputClass }}">
                                 <option value="">Selecciona</option>
                                 @foreach ($condominiums as $condominium)
                                     <option value="{{ $condominium->id }}">{{ ucfirst($condominium->nombre) }}</option>
@@ -92,13 +92,13 @@
 
                         <div>
                             <label for="reported_block" class="{{ $labelClass }}">Bloque / Torre <span class="text-red-600">*</span></label>
-                            <input type="text" wire:model.defer="reported_block" id="reported_block" class="{{ $inputClass }}" placeholder="Ej: 2">
+                            <input type="text" wire:model="reported_block" id="reported_block" class="{{ $inputClass }}" placeholder="Ej: 2">
                             @error('reported_block') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
                             <label for="reported_unit" class="{{ $labelClass }}">N° Apartamento <span class="text-red-600">*</span></label>
-                            <input type="text" wire:model.defer="reported_unit" id="reported_unit" class="{{ $inputClass }}" placeholder="Ej: 305">
+                            <input type="text" wire:model="reported_unit" id="reported_unit" class="{{ $inputClass }}" placeholder="Ej: 305">
                             @error('reported_unit') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                         </div>
                     </div>
@@ -107,7 +107,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
                             <label for="category" class="{{ $labelClass }}">Categoría <span class="text-red-600">*</span></label>
-                            <select wire:model="category" id="category" class="{{ $inputClass }}">
+                            <select wire:model.live="category" id="category" class="{{ $inputClass }}">
                                 <option value="">Selecciona una categoría</option>
                                 @foreach ($categories as $categoryName)
                                     <option value="{{ $categoryName }}">{{ ucfirst($categoryName) }}</option>
@@ -118,7 +118,7 @@
 
                         <div>
                             <label for="issue_type" class="{{ $labelClass }}">Tipo de problema <span class="text-red-600">*</span></label>
-                            <select wire:model.defer="issue_type" id="issue_type" {{ empty($category) ? 'disabled' : '' }}
+                            <select wire:model="issue_type" id="issue_type" {{ empty($category) ? 'disabled' : '' }}
                                     class="{{ $inputClass }} disabled:opacity-50 disabled:bg-gray-100">
                                 <option value="">Selecciona el problema</option>
                                 @foreach ($issueTypes as $type)
@@ -132,7 +132,7 @@
                     {{-- DESCRIPCIÓN --}}
                     <div>
                         <label for="description" class="{{ $labelClass }}">Descripción adicional</label>
-                        <textarea wire:model.defer="description" id="description" rows="4" class="{{ $inputClass }}" placeholder="Describe el problema con más detalle..."></textarea>
+                        <textarea wire:model="description" id="description" rows="4" class="{{ $inputClass }}" placeholder="Describe el problema con más detalle..."></textarea>
                         @error('description') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
 
@@ -140,7 +140,7 @@
                     <div class="bg-slate-50 p-4 rounded-xl border border-gray-100">
                         <div class="flex items-start">
                             <div class="flex items-center h-5">
-                                <input id="accepted_terms" type="checkbox" wire:model.defer="accepted_terms" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
+                                <input id="accepted_terms" type="checkbox" wire:model="accepted_terms" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
                             </div>
                             <div class="ml-3 text-xs leading-5">
                                 <label for="accepted_terms" class="font-medium text-gray-500 cursor-pointer select-none">

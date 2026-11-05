@@ -16,7 +16,6 @@
             font-family: 'Inter', sans-serif;
         }
     </style>
-    @livewireStyles()
 </head>
 <body class="h-full antialiased">
 
@@ -42,6 +41,5 @@
 
     </div>
 
-    @livewireScripts
 </body>
 </html>

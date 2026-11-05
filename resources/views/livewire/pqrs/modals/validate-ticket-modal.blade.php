@@ -63,17 +63,17 @@
                             <div class="form-row">
                                 <div class="form-group col-md-4">
                                     <label class="small font-weight-bold">Nombre <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control form-control-sm @error('tenant_name') is-invalid @enderror" wire:model.defer="tenant_name">
+                                    <input type="text" class="form-control form-control-sm @error('tenant_name') is-invalid @enderror" wire:model="tenant_name">
                                     @error('tenant_name') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="form-group col-md-4">
                                     <label class="small font-weight-bold">WhatsApp <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control form-control-sm @error('tenant_phone') is-invalid @enderror" wire:model.defer="tenant_phone">
+                                    <input type="text" class="form-control form-control-sm @error('tenant_phone') is-invalid @enderror" wire:model="tenant_phone">
                                     @error('tenant_phone') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="form-group col-md-4">
                                     <label class="small font-weight-bold">Correo <span class="text-danger">*</span></label>
-                                    <input type="email" class="form-control form-control-sm @error('tenant_email') is-invalid @enderror" wire:model.defer="tenant_email">
+                                    <input type="email" class="form-control form-control-sm @error('tenant_email') is-invalid @enderror" wire:model="tenant_email">
                                     @error('tenant_email') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                 </div>
                             </div>
@@ -85,7 +85,7 @@
                         <div class="form-row">
                             <div class="form-group col-md-6">
                                 <label class="font-weight-bold">Apartamento <span class="text-danger">*</span></label>
-                                <select class="form-control @error('apartment_id') is-invalid @enderror" wire:model="apartment_id">
+                                <select class="form-control @error('apartment_id') is-invalid @enderror" wire:model.live="apartment_id">
                                     <option value="">-- Seleccionar apartamento --</option>
                                     @foreach ($apartments as $apartment)
                                         <option value="{{ $apartment->id }}">
@@ -103,7 +103,7 @@
                                         {{ $showCreateOwnerForm ? 'Cancelar' : '+ Nuevo propietario' }}
                                     </button>
                                 </div>
-                                <select class="form-control @error('owner_id') is-invalid @enderror" wire:model.defer="owner_id">
+                                <select class="form-control @error('owner_id') is-invalid @enderror" wire:model="owner_id">
                                     <option value="">-- Seleccionar propietario --</option>
                                     @foreach ($owners as $owner)
                                         <option value="{{ $owner->id }}">{{ $owner->name }} ({{ $owner->email }})</option>
@@ -117,15 +117,15 @@
                             <div class="card card-body bg-light border-primary mb-3">
                                 <div class="form-row">
                                     <div class="col-md-4 form-group">
-                                        <input type="text" class="form-control form-control-sm @error('new_owner_name') is-invalid @enderror" wire:model.defer="new_owner_name" placeholder="Nombre completo">
+                                        <input type="text" class="form-control form-control-sm @error('new_owner_name') is-invalid @enderror" wire:model="new_owner_name" placeholder="Nombre completo">
                                         @error('new_owner_name') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                     </div>
                                     <div class="col-md-4 form-group">
-                                        <input type="email" class="form-control form-control-sm @error('new_owner_email') is-invalid @enderror" wire:model.defer="new_owner_email" placeholder="correo@ejemplo.com">
+                                        <input type="email" class="form-control form-control-sm @error('new_owner_email') is-invalid @enderror" wire:model="new_owner_email" placeholder="correo@ejemplo.com">
                                         @error('new_owner_email') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                     </div>
                                     <div class="col-md-4 form-group">
-                                        <input type="text" class="form-control form-control-sm @error('new_owner_phone') is-invalid @enderror" wire:model.defer="new_owner_phone" placeholder="WhatsApp">
+                                        <input type="text" class="form-control form-control-sm @error('new_owner_phone') is-invalid @enderror" wire:model="new_owner_phone" placeholder="WhatsApp">
                                         @error('new_owner_phone') <span class="invalid-feedback">{{ $message }}</span> @enderror
                                     </div>
                                 </div>
@@ -140,7 +140,7 @@
                         <div class="form-row">
                             <div class="form-group col-md-6">
                                 <label class="font-weight-bold">Prioridad <span class="text-danger">*</span></label>
-                                <select class="form-control @error('priority') is-invalid @enderror" wire:model.defer="priority">
+                                <select class="form-control @error('priority') is-invalid @enderror" wire:model="priority">
                                     <option value="low">Baja</option>
                                     <option value="medium">Media</option>
                                     <option value="high">Alta</option>
@@ -150,14 +150,14 @@
                             </div>
                             <div class="form-group col-md-6">
                                 <label class="font-weight-bold">N° de contrato</label>
-                                <input type="text" class="form-control @error('contract_number') is-invalid @enderror" wire:model.defer="contract_number" placeholder="Opcional">
+                                <input type="text" class="form-control @error('contract_number') is-invalid @enderror" wire:model="contract_number" placeholder="Opcional">
                                 @error('contract_number') <span class="invalid-feedback">{{ $message }}</span> @enderror
                             </div>
                         </div>
 
                         <div class="form-group">
                             <label class="font-weight-bold">Descripción</label>
-                            <textarea class="form-control @error('description') is-invalid @enderror" wire:model.defer="description" rows="3"></textarea>
+                            <textarea class="form-control @error('description') is-invalid @enderror" wire:model="description" rows="3"></textarea>
                             @error('description') <span class="invalid-feedback">{{ $message }}</span> @enderror
                         </div>
 

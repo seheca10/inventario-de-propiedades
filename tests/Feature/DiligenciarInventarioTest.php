@@ -14,7 +14,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
-use Livewire\Testing\TestableLivewire;
+use Livewire\Features\SupportTesting\Testable;
 use Tests\TestCase;
 
 /**
@@ -172,7 +172,7 @@ class DiligenciarInventarioTest extends TestCase
         return $user;
     }
 
-    private function iniciar(): TestableLivewire
+    private function iniciar(): Testable
     {
         $this->actingAs($this->agente);
 
@@ -181,7 +181,7 @@ class DiligenciarInventarioTest extends TestCase
             ->assertSet('paso', 2);
     }
 
-    private function llenarDatosBasicos(TestableLivewire $componente): TestableLivewire
+    private function llenarDatosBasicos(Testable $componente): Testable
     {
         $datos = [
             'condominio' => (string) Condominio::first()->id, 'numero_contrato' => 'CTA-326', 'fmi' => '060-397363',
@@ -200,7 +200,7 @@ class DiligenciarInventarioTest extends TestCase
         return $componente;
     }
 
-    private function claveDe(TestableLivewire $componente, string $titulo): string
+    private function claveDe(Testable $componente, string $titulo): string
     {
         return collect($componente->get('secciones'))->firstWhere('titulo', $titulo)['key'];
     }

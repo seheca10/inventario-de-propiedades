@@ -118,7 +118,7 @@
                                     <label class="font-weight-bold small text-muted">Nombre completo</label>
                                     <input type="text"
                                         class="form-control @error('name') is-invalid @enderror"
-                                        wire:model.defer="name"
+                                        wire:model="name"
                                         placeholder="Ej. Juan Pérez">
                                     @error('name')
                                         <span class="invalid-feedback">{{ $message }}</span>
@@ -131,7 +131,7 @@
                                     <label class="font-weight-bold small text-muted">Correo electrónico</label>
                                     <input type="email"
                                         class="form-control @error('email') is-invalid @enderror"
-                                        wire:model.defer="email"
+                                        wire:model="email"
                                         placeholder="correo@ejemplo.com">
                                     @error('email')
                                         <span class="invalid-feedback">{{ $message }}</span>
@@ -144,7 +144,7 @@
                                     <label class="font-weight-bold small text-muted">Teléfono</label>
                                     <input type="text"
                                         class="form-control @error('phone') is-invalid @enderror"
-                                        wire:model.defer="phone"
+                                        wire:model="phone"
                                         placeholder="+57 300 000 0000">
                                     @error('phone')
                                         <span class="invalid-feedback">{{ $message }}</span>
@@ -157,7 +157,7 @@
                                     <label class="font-weight-bold small text-muted">Contraseña</label>
                                     <input type="password"
                                         class="form-control @error('password') is-invalid @enderror"
-                                        wire:model.defer="password"
+                                        wire:model="password"
                                         placeholder="••••••••">
                                     @error('password')
                                         <span class="invalid-feedback">{{ $message }}</span>

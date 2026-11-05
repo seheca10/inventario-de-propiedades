@@ -49,7 +49,7 @@
                             </label>
                             <select name="rol" class="form-control shadow-sm" required>
                                 <option value="">Selecciona un rol</option>
-                                @foreach ($roles as$rol)
+                                @foreach ($roles as $rol)
                                     <option value="{{ $rol->id }}" 
                                         {{ in_array($rol->name,$user->getRoleNames()->toArray()) ? 'selected' : '' }}>
                                         {{ $rol->name }}

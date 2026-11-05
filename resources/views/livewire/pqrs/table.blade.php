@@ -176,12 +176,12 @@
                         </div>
                         <input type="text"
                                class="form-control border-left-0"
-                               wire:model.debounce.400ms="search"
+                               wire:model.live.debounce.400ms="search"
                                placeholder="Buscar ticket, arrendatario, contrato...">
                     </div>
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
-                    <select class="form-control form-control-sm" wire:model="status">
+                    <select class="form-control form-control-sm" wire:model.live="status">
                         <option value="">— Todos los estados —</option>
                         @foreach($statusConfig as $st => $cfg)
                             <option value="{{ $st }}">{{ $cfg['label'] }}</option>
@@ -189,7 +189,7 @@
                     </select>
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
-                    <select class="form-control form-control-sm" wire:model="priority">
+                    <select class="form-control form-control-sm" wire:model.live="priority">
                         <option value="">— Prioridad —</option>
                         <option value="low">Baja</option>
                         <option value="medium">Media</option>

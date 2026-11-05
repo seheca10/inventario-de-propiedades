@@ -17,7 +17,7 @@
                     Cédula del arrendatario <span class="text-danger">*</span>
                 </label>
                 <div class="input-group">
-                    <input id="tenant_document_number" type="text" class="form-control @error('tenant_document_number') is-invalid @enderror" wire:model.defer="tenant_document_number" wire:keydown.enter.prevent="buscarInquilino" placeholder="Ej. 1047123456" autocomplete="off">
+                    <input id="tenant_document_number" type="text" class="form-control @error('tenant_document_number') is-invalid @enderror" wire:model="tenant_document_number" wire:keydown.enter.prevent="buscarInquilino" placeholder="Ej. 1047123456" autocomplete="off">
                     <div class="input-group-append">
                         <button type="button" class="btn btn-primary" wire:click="buscarInquilino" wire:loading.attr="disabled" wire:target="buscarInquilino">
                             <span wire:loading.remove wire:target="buscarInquilino">
@@ -62,7 +62,7 @@
                             <label for="tenant_document_type" class="small font-weight-bold text-uppercase">
                                 Tipo de documento <span class="text-danger">*</span>
                             </label>
-                            <select id="tenant_document_type" class="form-control @error('tenant_document_type') is-invalid @enderror" wire:model="tenant_document_type">
+                            <select id="tenant_document_type" class="form-control @error('tenant_document_type') is-invalid @enderror" wire:model.live="tenant_document_type">
                                 <option value="">Selecciona un tipo de documento</option>
                                 <option value="cedula">Cédula de ciudadanía</option>
                                 <option value="cedula_extranjeria">Cédula de extranjería</option>
@@ -78,7 +78,7 @@
                             <label for="tenant_name" class="small font-weight-bold text-uppercase">
                                 Nombre completo <span class="text-danger">*</span>
                             </label>
-                            <input id="tenantname" type="text" class="form-control @error('tenant_name') is-invalid @enderror" wire:model.defer="tenant_name" placeholder="Nombre completo">
+                            <input id="tenantname" type="text" class="form-control @error('tenant_name') is-invalid @enderror" wire:model="tenant_name" placeholder="Nombre completo">
                             @error('tenant_name')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -94,7 +94,7 @@
                                 <div class="input-group-prepend">
                                     <span class="input-group-text">+57</span>
                                 </div>
-                                <input id="tenantphone" type="tel" class="form-control @error('tenant_phone') is-invalid @enderror" wire:model.defer="tenant_phone" placeholder="300 123 4567">
+                                <input id="tenantphone" type="tel" class="form-control @error('tenant_phone') is-invalid @enderror" wire:model="tenant_phone" placeholder="300 123 4567">
                             </div>
                             @error('tenant_phone')
                                 <div class="text-danger small mt-1">{{ $message }}</div>
@@ -105,7 +105,7 @@
                             <label for="tenant_email" class="small font-weight-bold text-uppercase">
                                 Correo electrónico <span class="text-danger">*</span>
                             </label>
-                            <input id="tenantemail" type="email" class="form-control @error('tenant_email') is-invalid @enderror" wire:model.defer="tenant_email" placeholder="correo@ejemplo.com">
+                            <input id="tenantemail" type="email" class="form-control @error('tenant_email') is-invalid @enderror" wire:model="tenant_email" placeholder="correo@ejemplo.com">
                             @error('tenant_email')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -121,7 +121,7 @@
                         <label for="category" class="small font-weight-bold text-uppercase">
                             Categoría <span class="text-danger">*</span>
                         </label>
-                        <select id="category" class="form-control @error('category') is-invalid @enderror" wire:model="category">
+                        <select id="category" class="form-control @error('category') is-invalid @enderror" wire:model.live="category">
                             <option value="">Selecciona una categoría</option>
                             @foreach ($categories as $cat)
                                 <option value="{{ $cat }}">{{ $cat }}</option>
@@ -136,7 +136,7 @@
                         <label for="issue_type" class="small font-weight-bold text-uppercase">
                             Tipo de problema <span class="text-danger">*</span>
                         </label>
-                        <select id="issue_type" class="form-control @error('issue_type') is-invalid @enderror" wire:model.defer="issue_type" @if (empty($category)) disabled @endif>
+                        <select id="issue_type" class="form-control @error('issue_type') is-invalid @enderror" wire:model="issue_type" @if (empty($category)) disabled @endif>
                             <option value="">Selecciona el problema</option>
                             @foreach ($issue_types as $type)
                                 <option value="{{ $type }}">{{ $type }}</option>
@@ -154,7 +154,7 @@
                         <label for="priority" class="small font-weight-bold text-uppercase">
                             Prioridad <span class="text-danger">*</span>
                         </label>
-                        <select id="priority" class="form-control @error('priority') is-invalid @enderror" wire:model.defer="priority">
+                        <select id="priority" class="form-control @error('priority') is-invalid @enderror" wire:model="priority">
                             <option value="low">Baja</option>
                             <option value="medium">Media</option>
                             <option value="high">Alta</option>
@@ -172,7 +172,7 @@
                         <label for="owner_id" class="small font-weight-bold text-uppercase">
                             Propietario <span class="text-danger">*</span>
                         </label>
-                        <select id="ownerid" class="form-control @error('ownerid') is-invalid @enderror" wire:model="owner_id">
+                        <select id="ownerid" class="form-control @error('ownerid') is-invalid @enderror" wire:model.live="owner_id">
                             <option value="">Selecciona un propietario</option>
                             @foreach ($owners as $owner)
                                 <option value="{{ $owner->id }}">{{ $owner->name }}</option>
@@ -187,7 +187,7 @@
                         <label for="issue_property" class="small font-weight-bold text-uppercase">
                             Apartamento <span class="text-danger">*</span>
                         </label>
-                        <select id="issueproperty" class="form-control @error('issueproperty') is-invalid @enderror" wire:model.defer="issue_property" @if (empty($owner_id) || $issue_properties->isEmpty()) disabled @endif>
+                        <select id="issueproperty" class="form-control @error('issueproperty') is-invalid @enderror" wire:model="issue_property" @if (empty($owner_id) || $issue_properties->isEmpty()) disabled @endif>
                             <option value="">
                                 @if (empty($owner_id))
                                     Selecciona primero un propietario
@@ -220,7 +220,7 @@
                     <label for="description" class="small font-weight-bold text-uppercase">
                         Descripción del problema
                     </label>
-                    <textarea id="description" class="form-control @error('description') is-invalid @enderror" rows="3" wire:model.defer="description" placeholder="Describe detalladamente el problema reportado..."></textarea>
+                    <textarea id="description" class="form-control @error('description') is-invalid @enderror" rows="3" wire:model="description" placeholder="Describe detalladamente el problema reportado..."></textarea>
                     @error('description')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror

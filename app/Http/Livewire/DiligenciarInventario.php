@@ -210,7 +210,7 @@ class DiligenciarInventario extends Component
         $this->autoguardar(true);
 
         if ($aplicados > 0) {
-            $this->dispatchBrowserEvent('notify', ['type' => 'success', 'message' => 'Se sincronizaron los cambios hechos sin conexión.']);
+            $this->dispatch('notify', ...['type' => 'success', 'message' => 'Se sincronizaron los cambios hechos sin conexión.']);
         }
     }
 
@@ -228,7 +228,7 @@ class DiligenciarInventario extends Component
     public function descartarBorrador($borradorId): void
     {
         $this->borradorPropio($borradorId)->delete();
-        $this->dispatchBrowserEvent('inventario-respaldo-limpiar', ['borradorId' => (int) $borradorId]);
+        $this->dispatch('inventario-respaldo-limpiar', ...['borradorId' => (int) $borradorId]);
     }
 
     // =========================================================================
@@ -277,7 +277,7 @@ class DiligenciarInventario extends Component
 
         $this->cerrarObservacionesModal();
         $this->autoguardar(true);
-        $this->dispatchBrowserEvent('notify', ['type' => 'success', 'message' => 'Observación agregada.']);
+        $this->dispatch('notify', ...['type' => 'success', 'message' => 'Observación agregada.']);
     }
 
     public function eliminarObservacion($indice): void
@@ -324,7 +324,7 @@ class DiligenciarInventario extends Component
             $this->borradorPropio($this->borradorId)->delete();
         }
 
-        $this->dispatchBrowserEvent('inventario-respaldo-limpiar', ['borradorId' => (int) $this->borradorId]);
+        $this->dispatch('inventario-respaldo-limpiar', ...['borradorId' => (int) $this->borradorId]);
         session()->flash('success', $existente
             ? 'Inventario actualizado correctamente.'
             : 'Inventario guardado. Ya puedes generar el documento para firmas.');

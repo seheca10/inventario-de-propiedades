@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -45,7 +46,7 @@ class InventoryOwnershipTest extends TestCase
     /**
      * Rutas que permiten modificar un inventario.
      */
-    public function editRoutesProvider(): array
+    public static function editRoutesProvider(): array
     {
         return [
             'editar / completar' => ['inventarios.editar'],
@@ -53,9 +54,7 @@ class InventoryOwnershipTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider editRoutesProvider
-     */
+    #[DataProvider('editRoutesProvider')]
     public function test_only_owner_and_admin_can_open_edit_screens(string $routeName): void
     {
         $url = route($routeName, $this->inventario->id);

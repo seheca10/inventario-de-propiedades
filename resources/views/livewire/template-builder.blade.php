@@ -38,7 +38,7 @@
                                 <label>Nombre de la Plantilla <span class="text-danger">*</span></label>
                                 <input type="text" 
                                        class="form-control @error('nombrePlantilla') is-invalid @enderror" 
-                                       wire:model="nombrePlantilla"
+                                       wire:model.live="nombrePlantilla"
                                        placeholder="Ej: Inventario Apartamento Estándar">
                                 @error('nombrePlantilla')
                                     <span class="invalid-feedback">{{ $message }}</span>
@@ -49,7 +49,7 @@
                             <div class="form-group">
                                 <label>Condominio</label>
                                 <select class="form-control @error('condominio_id') is-invalid @enderror" 
-                                        wire:model="condominio_id">
+                                        wire:model.live="condominio_id">
                                     <option value="">Seleccione un condominio (opcional)</option>
                                     @foreach($condominios as $condominio)
                                         <option value="{{ $condominio->id }}">{{ $condominio->nombre }}</option>
@@ -67,7 +67,7 @@
                             <div class="form-group">
                                 <label>Tipo de Propiedad <span class="text-danger">*</span></label>
                                 <select class="form-control @error('tipoPropiedad') is-invalid @enderror" 
-                                        wire:model="tipoPropiedad">
+                                        wire:model.live="tipoPropiedad">
                                     <option value="Apartamento">Apartamento</option>
                                     <option value="Casa">Casa</option>
                                     <option value="Oficina">Oficina</option>
@@ -84,7 +84,7 @@
                                 <label>N° de Habitaciones Adicionales</label>
                                 <input type="number" 
                                        class="form-control @error('numeroHabitaciones') is-invalid @enderror" 
-                                       wire:model="numeroHabitaciones"
+                                       wire:model.live="numeroHabitaciones"
                                        min="0" 
                                        max="10"
                                        wire:change="actualizarSeccionesAutomaticas">
@@ -99,7 +99,7 @@
                                 <label>N° de Baños Adicionales</label>
                                 <input type="number" 
                                        class="form-control @error('numeroBanos') is-invalid @enderror" 
-                                       wire:model="numeroBanos"
+                                       wire:model.live="numeroBanos"
                                        min="0" 
                                        max="10"
                                        wire:change="actualizarSeccionesAutomaticas">
@@ -329,16 +329,18 @@
     </div>
 
     <!-- Scripts -->
-    @push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    {{-- La página usa el layout de AdminLTE, que renderiza los stacks 'js' y 'css'
+         (antes se empujaba a 'scripts'/'styles' y este código nunca se ejecutaba).
+         SortableJS lo carga la página (plantillas/create). --}}
+    @push('js')
     <script>
-        document.addEventListener('livewire:load', function () {
-            initSortable();
-            
-            Livewire.hook('message.processed', (message, component) => {
-                initSortable();
+        document.addEventListener('livewire:init', function () {
+            // Livewire 3: re-inicializar el arrastre después de cada actualización.
+            Livewire.hook('commit', function ({ succeed }) {
+                succeed(function () { queueMicrotask(initSortable); });
             });
         });
+        document.addEventListener('livewire:initialized', initSortable);
         
         function initSortable() {
             var el = document.getElementById('lista-secciones');
@@ -376,7 +378,7 @@
     </script>
     @endpush
 
-    @push('styles')
+    @push('css')
     <style>
         .seccion-item {
             transition: all 0.3s ease;

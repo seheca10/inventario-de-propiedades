@@ -1179,9 +1179,11 @@
         if (respaldo && respaldo.pendiente) setTimeout(sincronizar, 1000);
     });
 
-    document.addEventListener('livewire:load', function () {
-        // Livewire descarta en silencio las peticiones que fallan por red.
-        window.Livewire.onError(function () { marcarPendiente(); });
+    document.addEventListener('livewire:init', function () {
+        // Livewire 3: una petición que falla por red llega como fail({ status: 503 }).
+        window.Livewire.hook('request', function ({ fail }) {
+            fail(function () { marcarPendiente(); });
+        });
 
         // Al abrir la página (tras un corte de luz o en otro intento) se reenvía
         // solo si el dispositivo tiene algo que el servidor no alcanzó a guardar.

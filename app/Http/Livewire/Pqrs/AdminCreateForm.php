@@ -132,8 +132,9 @@ class AdminCreateForm extends Component
 
         $this->resetForm();
 
-        $this->emit('ticketCreated', $ticket->ticket_number, $ticket->getWhatsAppLink('validated'));
-        $this->dispatchBrowserEvent('close-create-modal');
+        // Livewire 3: parámetros por nombre, deben coincidir con Table::onTicketCreated().
+        $this->dispatch('ticketCreated', ticketNumber: $ticket->ticket_number, whatsapp: $ticket->getWhatsAppLink('validated'));
+        $this->dispatch('close-create-modal');
     }
 
     public function resetForm(): void

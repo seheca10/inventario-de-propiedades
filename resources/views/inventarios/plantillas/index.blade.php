@@ -336,7 +336,6 @@
 
 @section('css')
 
-@livewireStyles
 
 <style>
 
@@ -806,7 +805,6 @@
 
 @section('js')
 
-@livewireScripts
 
 <script>
 

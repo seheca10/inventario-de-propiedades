@@ -156,7 +156,6 @@
 @stop
 
 @section('css')
-    @livewireStyles
     <style>
         #inventarios thead th { font-size: .82rem; letter-spacing: .04em; font-weight: 700; padding: .85rem .75rem; }
         #inventarios tbody td { vertical-align: middle; font-size: .88rem; }
@@ -170,7 +169,6 @@
 @stop
 
 @section('js')
-    @livewireScripts
     <script>
         $(document).ready(function () {
             $('#inventarios').DataTable({

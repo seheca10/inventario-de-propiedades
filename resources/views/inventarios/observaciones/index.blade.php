@@ -62,11 +62,9 @@
 @stop
 
 @section('css')
-  @livewireStyles
 @stop
 
 @section('js')
-  @livewireScripts
   <script>        
     $(document).ready(function() {
         $('#inventarios').DataTable({

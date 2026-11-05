@@ -7,7 +7,7 @@
                 <label class="font-weight-bold text-dark small">
                     <i class="fas fa-user text-primary mr-1"></i> Nombre completo
                 </label>
-                <input type="text" class="form-control shadow-sm" wire:model.defer="name" placeholder="Ej. Juan Pérez">
+                <input type="text" class="form-control shadow-sm" wire:model="name" placeholder="Ej. Juan Pérez">
                 @error('name')
                     <span class="text-danger small mt-1 d-block"><i class="fas fa-exclamation-circle"></i> {{ $message }}</span>
                 @enderror
@@ -18,7 +18,7 @@
                 <label class="font-weight-bold text-dark small">
                     <i class="fas fa-envelope text-primary mr-1"></i> Correo electrónico
                 </label>
-                <input type="email" class="form-control shadow-sm" wire:model.defer="email" placeholder="correo@ejemplo.com">
+                <input type="email" class="form-control shadow-sm" wire:model="email" placeholder="correo@ejemplo.com">
                 @error('email')
                     <span class="text-danger small mt-1 d-block"><i class="fas fa-exclamation-circle"></i> {{ $message }}</span>
                 @enderror
@@ -29,7 +29,7 @@
                 <label class="font-weight-bold text-dark small">
                     <i class="fas fa-user-tag text-primary mr-1"></i> Rol del Sistema
                 </label>
-                <select wire:model.defer="rol" class="form-control shadow-sm">
+                <select wire:model="rol" class="form-control shadow-sm">
                     <option value="">Selecciona el rol que tendrá el usuario</option>
                     @foreach ($roles as $rol)
                         <option value="{{ $rol->id }}">{{ $rol->name }}</option>
@@ -45,7 +45,7 @@
                 <label class="font-weight-bold text-dark small">
                     <i class="fas fa-id-card text-primary mr-1"></i> Identificación
                 </label>
-                <input type="text" class="form-control shadow-sm" wire:model.defer="identificacion" placeholder="Número de cédula/documento">
+                <input type="text" class="form-control shadow-sm" wire:model="identificacion" placeholder="Número de cédula/documento">
                 @error('identificacion')
                     <span class="text-danger small mt-1 d-block"><i class="fas fa-exclamation-circle"></i> {{ $message }}</span>
                 @enderror
@@ -56,7 +56,7 @@
                 <label class="font-weight-bold text-dark small">
                     <i class="fas fa-phone-alt text-primary mr-1"></i> Teléfono
                 </label>
-                <input type="text" class="form-control shadow-sm" wire:model.defer="telefono" placeholder="Número de contacto">
+                <input type="text" class="form-control shadow-sm" wire:model="telefono" placeholder="Número de contacto">
                 @error('telefono')
                     <span class="text-danger small mt-1 d-block"><i class="fas fa-exclamation-circle"></i> {{ $message }}</span>
                 @enderror
@@ -68,7 +68,7 @@
                     <i class="fas fa-lock text-primary mr-1"></i> Contraseña
                 </label>
                 <div class="input-group">
-                    <input type="text" id="password-input-field" class="form-control shadow-sm" wire:model="password" placeholder="Contraseña temporal">
+                    <input type="text" id="password-input-field" class="form-control shadow-sm" wire:model.live="password" placeholder="Contraseña temporal">
                     <div class="input-group-append">
                         {{-- Botón Generar --}}
                         <button type="button" class="btn btn-outline-success shadow-sm" wire:click="generatePassword" title="Generar contraseña aleatoria">

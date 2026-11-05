@@ -6,10 +6,8 @@ use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\Services\CalendarService;
 
-/** @test */
 class CalendarServiceTest extends TestCase
 {
-    /** @test */
     public function test_calendar_service_has_methods()
     {
         // Verificar que la clase Service existe y se puede instanciar
@@ -30,7 +28,6 @@ class CalendarServiceTest extends TestCase
         }
     }
 
-    /** @test */
     public function test_calendar_service_static_methods_exist()
     {
         // Verificar métodos estáticos existen
@@ -50,7 +47,6 @@ class CalendarServiceTest extends TestCase
         }
     }
 
-    /** @test */
     public function test_service_can_be_instantiated()
     {
         // Ver que el service se puede instanciar sin errores de bootstrap

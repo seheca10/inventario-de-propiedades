@@ -108,11 +108,11 @@
 
                             <div class="ui-status-select-wrap">
                                 @if($esTexto)
-                                    <input type="text" id="{{ $key }}-{{ $campo }}" class="ui-input" wire:model.defer="{{ $ruta }}" placeholder="Ej. aluminio, PVC">
+                                    <input type="text" id="{{ $key }}-{{ $campo }}" class="ui-input" wire:model="{{ $ruta }}" placeholder="Ej. aluminio, PVC">
                                 @else
                                     <select id="{{ $key }}-{{ $campo }}"
                                             class="ui-status-select state-{{ strtolower(str_replace('/', '', $valorActual)) }} @error($ruta) is-invalid-select @enderror"
-                                            wire:model="{{ $ruta }}">
+                                            wire:model.live="{{ $ruta }}">
                                         <option value="Bueno">✓ Bueno</option>
                                         <option value="Regular">⚠ Regular</option>
                                         <option value="Malo">✗ Malo</option>
@@ -186,7 +186,7 @@
                 <div class="ui-modal-body">
                     <div class="ui-field-group mb-3">
                         <label class="ui-label" for="observacion-texto">Descripción <span class="ui-required">*</span></label>
-                        <textarea id="observacion-texto" class="ui-textarea" wire:model.defer="observacionTexto" rows="3"
+                        <textarea id="observacion-texto" class="ui-textarea" wire:model="observacionTexto" rows="3"
                                   placeholder="Detalla el daño, rayón, faltante o novedad encontrada..."></textarea>
                         @error('observacionTexto') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
@@ -194,7 +194,7 @@
                     <div class="ui-field-group mb-2">
                         <label class="ui-label">Foto de evidencia (opcional)</label>
                         <div class="ui-file-upload-box">
-                            <input type="file" id="input-evidencia-file" wire:model="observacionImagen" accept="image/*" capture="environment" class="ui-file-input">
+                            <input type="file" id="input-evidencia-file" wire:model.live="observacionImagen" accept="image/*" capture="environment" class="ui-file-input">
                             <label for="input-evidencia-file" class="ui-file-label">
                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2 text-primary"></i>
                                 <span>Toma o selecciona una fotografía</span>

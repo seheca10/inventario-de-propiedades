@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -59,7 +60,7 @@ class AuthorizationTest extends TestCase
     /**
      * [ruta, roles con acceso]. Todo rol no listado debe recibir 403.
      */
-    public function screenAccessProvider(): array
+    public static function screenAccessProvider(): array
     {
         return [
             'dashboard' => ['/', ['admin']],
@@ -79,9 +80,7 @@ class AuthorizationTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider screenAccessProvider
-     */
+    #[DataProvider('screenAccessProvider')]
     public function test_each_role_only_reaches_its_screens(string $uri, array $allowedRoles): void
     {
         foreach (array_keys(self::ROLES) as $roleKey) {
@@ -96,9 +95,7 @@ class AuthorizationTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider screenAccessProvider
-     */
+    #[DataProvider('screenAccessProvider')]
     public function test_guests_are_sent_to_login(string $uri): void
     {
         $this->get($uri)->assertRedirect(route('login'));
@@ -131,7 +128,7 @@ class AuthorizationTest extends TestCase
     /**
      * [rol, ruta esperada después del login].
      */
-    public function loginRedirectProvider(): array
+    public static function loginRedirectProvider(): array
     {
         return [
             'admin' => ['admin', 'dashboard'],
@@ -141,9 +138,7 @@ class AuthorizationTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider loginRedirectProvider
-     */
+    #[DataProvider('loginRedirectProvider')]
     public function test_login_redirects_each_role_to_a_screen_it_can_open(string $roleKey, string $expectedRoute): void
     {
         $user = $this->userWithRole($roleKey);

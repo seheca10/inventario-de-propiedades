@@ -268,7 +268,7 @@ class TemplateBuilder extends Component
     public function agregarSeccion($tipo): void
     {
         if (!isset($this->catalogoSecciones[$tipo])) {
-            $this->dispatchBrowserEvent('notify', [
+            $this->dispatch('notify', ...[
                 'message' => 'Tipo de sección no válido',
                 'type' => 'error'
             ]);
@@ -280,7 +280,7 @@ class TemplateBuilder extends Component
         
         $this->sincronizarContadoresDesdeSecciones();
         
-        $this->dispatchBrowserEvent('notify', [
+        $this->dispatch('notify', ...[
             'message' => "Sección '{$this->catalogoSecciones[$tipo]}' agregada correctamente",
             'type' => 'success'
         ]);
@@ -289,7 +289,7 @@ class TemplateBuilder extends Component
     public function eliminarSeccion($index): void
     {
         if (count($this->secciones) <= 1) {
-            $this->dispatchBrowserEvent('notify', [
+            $this->dispatch('notify', ...[
                 'message' => 'La plantilla debe tener al menos una sección',
                 'type' => 'warning'
             ]);
@@ -302,7 +302,7 @@ class TemplateBuilder extends Component
         
         $this->sincronizarContadoresDesdeSecciones();
         
-        $this->dispatchBrowserEvent('notify', [
+        $this->dispatch('notify', ...[
             'message' => "Sección '{$seccionEliminada}' eliminada correctamente",
             'type' => 'success'
         ]);
@@ -322,7 +322,7 @@ class TemplateBuilder extends Component
         
         $this->sincronizarContadoresDesdeSecciones();
         
-        $this->dispatchBrowserEvent('notify', [
+        $this->dispatch('notify', ...[
             'message' => 'Sección duplicada correctamente',
             'type' => 'success'
         ]);
@@ -431,7 +431,7 @@ class TemplateBuilder extends Component
             $this->successMessage = "Plantilla '{$this->nombrePlantilla}' {$mensajeAccion} con éxito. Total: {$totalHabitacionesGuardar} habitaciones y {$totalBanosGuardar} baños.";
             $this->showSuccessMessage = true;
             
-            $this->dispatchBrowserEvent('notify', [
+            $this->dispatch('notify', ...[
                 'message' => $this->successMessage,
                 'type' => 'success'
             ]);
@@ -444,7 +444,7 @@ class TemplateBuilder extends Component
                 'trace' => $e->getTraceAsString(),
             ]);
             
-            $this->dispatchBrowserEvent('notify', [
+            $this->dispatch('notify', ...[
                 'message' => 'Error al guardar la plantilla: ' . $e->getMessage(),
                 'type' => 'error'
             ]);

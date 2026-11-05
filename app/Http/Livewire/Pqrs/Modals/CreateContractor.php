@@ -67,12 +67,8 @@ class CreateContractor extends Component
         $this->showForm = false;
         $this->resetInputFields();
 
-        // 3. Emitir evento al navegador pasando el ID y el Nombre del nuevo contratista
-        // NOTA: Si usas Livewire v3 utiliza: $this->dispatch('contractorAdded', id: $contractor->id, name: $contractor->name);
-        $this->dispatchBrowserEvent('contractorAdded', [
-            'id'   => $contractor->id,
-            'name' => $contractor->name,
-        ]);
+        // 3. Avisar al navegador (partials/pqrs/assignment) para agregarlo al selector.
+        $this->dispatch('contractorAdded', id: $contractor->id, name: $contractor->name);
     }
 
     private function resetInputFields()

@@ -11,8 +11,6 @@ class Inventario extends Model
 
     protected $table = 'inventarios';
 
-    protected $dates = ['deleted_at'];
-
     protected $fillable = [
         'user_id',
         'tipo_de_propiedad',

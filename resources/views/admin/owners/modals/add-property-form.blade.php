@@ -53,7 +53,7 @@
 
                     <div class="row g-3">
 
-                        <input type="hidden" wire:model="ownerId">
+                        <input type="hidden" wire:model.live="ownerId">
 
                         {{-- CONDOMINIO --}}
                         <div class="col-md-12">
@@ -63,7 +63,7 @@
                             </label>
 
                             <select
-                                wire:model="selectedCondominioId"
+                                wire:model.live="selectedCondominioId"
                                 id="selectedCondominioId"
                                 class="form-control @error('selectedCondominioId') is-invalid @enderror"
                             >
@@ -95,7 +95,7 @@
                                 type="text"
                                 id="bloque"
                                 class="form-control @error('bloque') is-invalid @enderror"
-                                wire:model="bloque"
+                                wire:model.live="bloque"
                                 placeholder="Ej. 1"
                             >
 
@@ -117,7 +117,7 @@
                                 type="text"
                                 id="apartmentNumber"
                                 class="form-control @error('apartmentNumber') is-invalid @enderror"
-                                wire:model="apartmentNumber"
+                                wire:model.live="apartmentNumber"
                                 placeholder="Ej. 302"
                             >
 
@@ -173,7 +173,7 @@
                                 type="text"
                                 id="tenantName"
                                 class="form-control @error('tenantName') is-invalid @enderror"
-                                wire:model="tenantName"
+                                wire:model.live="tenantName"
                                 placeholder="Nombre completo del inquilino"
                             >
 
@@ -193,7 +193,7 @@
                             </label>
 
                             <select
-                                wire:model="tenantDocumentType"
+                                wire:model.live="tenantDocumentType"
                                 id="tenantDocumentType"
                                 class="form-control @error('tenantDocumentType') is-invalid @enderror"
                             >
@@ -233,7 +233,7 @@
                                 type="text"
                                 id="tenantDocumentNumber"
                                 class="form-control @error('tenantDocumentNumber') is-invalid @enderror"
-                                wire:model="tenantDocumentNumber"
+                                wire:model.live="tenantDocumentNumber"
                                 placeholder="Número de documento"
                             >
 
@@ -255,7 +255,7 @@
                                 type="email"
                                 id="tenantEmail"
                                 class="form-control @error('tenantEmail') is-invalid @enderror"
-                                wire:model="tenantEmail"
+                                wire:model.live="tenantEmail"
                                 placeholder="correo@ejemplo.com"
                             >
 
@@ -277,7 +277,7 @@
                                 type="tel"
                                 id="tenantPhone"
                                 class="form-control @error('tenantPhone') is-invalid @enderror"
-                                wire:model="tenantPhone"
+                                wire:model.live="tenantPhone"
                                 placeholder="300 000 0000"
                             >
 

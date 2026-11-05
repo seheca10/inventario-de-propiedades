@@ -44,14 +44,14 @@
                 <div class="col-md-6 mb-3">
                     <label for="name" class="font-weight-bold">Nombre completo <span class="text-danger">*</span></label>
                     <input id="name" type="text"
-                           wire:model.defer="name"
+                           wire:model="name"
                            class="form-control @error('name') is-invalid @enderror"
                            placeholder="Ej: Juan García">
                     @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-md-6 mb-3">
                     <label for="" class="font-weight-bold">Tipo de Documento <span class="text-danger">*</span></label>
-                    <select wire:model.defer="documentType"
+                    <select wire:model="documentType"
                         id=""
                         class="form-control @error('documentType') is-invalid @enderror"
                     >
@@ -66,7 +66,7 @@
                 <div class="col-md-6 mb-3">
                     <label for="" class="font-weight-bold">Número de documento<span class="text-danger">*</span></label>
                     <input id="" type="text"
-                           wire:model.defer="documentNumber"
+                           wire:model="documentNumber"
                            class="form-control @error('documentNumber') is-invalid @enderror"
                            placeholder="Ej: Juan García">
                     @error('documentNumber') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -74,7 +74,7 @@
                 <div class="col-md-3 mb-3">
                     <label for="" class="font-weight-bold">Teléfono <span class="text-danger">*</span></label>
                     <input id="" type="text"
-                           wire:model.defer="phone"
+                           wire:model="phone"
                            class="form-control @error('phone') is-invalid @enderror"
                            placeholder="Ej: 3001234567">
                     @error('phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -82,7 +82,7 @@
                 <div class="col-md-3 mb-3">
                     <label for="" class="font-weight-bold">Email <span class="text-danger">*</span></label>
                     <input id="" type="email"
-                           wire:model.defer="email"
+                           wire:model="email"
                            class="form-control @error('email') is-invalid @enderror"
                            placeholder="correo@ejemplo.com">
                     @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -127,7 +127,7 @@
                     </span>
                     <div class="custom-file">
                         <input type="file"
-                            wire:model="importFile"
+                            wire:model.live="importFile"
                             class="custom-file-input @error('importFile') is-invalid @enderror"
                             id="customFileImport"
                             accept=".csv,.xlsx">
@@ -175,7 +175,7 @@
                     </div>
                     <input type="text"
                            class="form-control border-left-0"
-                           wire:model.debounce.400ms="search"
+                           wire:model.live.debounce.400ms="search"
                            placeholder="Buscar por nombre, email o teléfono...">
                     @if($search)
                         <div class="input-group-append">
