@@ -154,6 +154,9 @@
     .fx-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #1FAEE0; }
     .fx-title { margin: 0; font-size: 1.6rem; font-weight: 700; color: #2E2A72; }
     .fx-title span { font-weight: 400; color: #8A8DA0; font-size: 1.1rem; }
+    /* AdminLTE corre en modo oscuro: el encabezado va sobre fondo oscuro. */
+    .dark-mode .fx-title { color: #F3F4F6; }
+    .dark-mode .fx-title span, .dark-mode .fx-version { color: #A7AEBB; }
 
     .fx-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: #E3E6EF; border: 1px solid #E3E6EF; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
     .fx-resumen > div { background: #fff; padding: 12px 16px; }

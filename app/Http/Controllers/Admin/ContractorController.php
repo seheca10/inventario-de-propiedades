@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Contractor;
 use App\Models\PqrsTicket;
 use App\Models\SystemSetting;
+use App\Exceptions\InvalidPqrsTransition;
 use App\Services\PqrsService;
+use App\Support\TrabajoContratista;
 use Illuminate\Http\Request;
 
 class ContractorController extends Controller
@@ -76,19 +78,54 @@ class ContractorController extends Controller
 
     public function admin(Request $request)
     {
-        $contractor = Contractor::with([
-            // Las asignaciones que pasaron a otro contratista ya no son suyas.
-            'ticketAssignments' => fn ($query) => $query
-                ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'reassigned'))
-                ->orderBy('created_at', 'desc'),
-            'ticketAssignments.ticket.assignments',
-            'ticketAssignments.ticket.quotes',
-            'ticketAssignments.ticket.owner',
-        ])
-            ->where('user_id', $request->user()->id)
-            ->firstOrFail();
+        $contractor = Contractor::where('user_id', $request->user()->id)->firstOrFail();
 
-        return view('admin.contractors.home-contractor', compact('contractor'));
+        // Todo lo que pintan las tarjetas, de una vez (antes eran varias consultas por tarjeta).
+        $trabajos = $contractor->ticketAssignments()
+            // Las asignaciones que pasaron a otro contratista ya no son suyas.
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'reassigned'))
+            ->with([
+                'ticket.tenant', 'ticket.condominio', 'ticket.apartment.condominio',
+                'ticket.quotes', 'ticket.schedules.reports', 'ticket.assignments',
+            ])
+            ->orderByDesc('assigned_at')
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn ($asignacion) => $asignacion->ticket)
+            ->map(fn ($asignacion) => new TrabajoContratista($asignacion));
+
+        $porGrupo = fn (string $grupo) => $trabajos->where('grupo', $grupo)->values();
+
+        return view('admin.contractors.home-contractor', [
+            'contractor' => $contractor,
+            'grupos' => [
+                // Lo más próximo primero.
+                TrabajoContratista::POR_HACER => $porGrupo(TrabajoContratista::POR_HACER)
+                    ->sortBy(fn ($t) => $t->visita?->scheduled_at?->timestamp ?? PHP_INT_MAX)->values(),
+                TrabajoContratista::EN_ESPERA => $porGrupo(TrabajoContratista::EN_ESPERA),
+                TrabajoContratista::HISTORIAL => $porGrupo(TrabajoContratista::HISTORIAL),
+            ],
+            'visitasHoy' => $trabajos->filter(fn ($t) => $t->esHoy() && $t->visita?->confirmed_at && $t->grupo !== TrabajoContratista::HISTORIAL)->count(),
+            'tarifaAdministrativa' => self::tarifaAdministrativa(),
+        ]);
+    }
+
+    /** Tarifa administrativa de la inmobiliaria: la misma que se muestra y la que se cobra. */
+    public static function tarifaAdministrativa(): float
+    {
+        return (float) SystemSetting::get('quote_administrative_fee', 0);
+    }
+
+    /**
+     * El diagnóstico y el inicio de obra se habilitan desde el día de la visita confirmada.
+     */
+    private function asegurarQueLlegoLaVisita(PqrsTicket $ticket, string $tipo): void
+    {
+        $visita = $ticket->schedules()->where('type', $tipo)->whereNotNull('confirmed_at')->latest('confirmed_at')->first();
+
+        if ($visita && $visita->scheduled_at->copy()->startOfDay()->isFuture()) {
+            throw new InvalidPqrsTransition('Esta acción se habilita el día de la visita (' . $visita->scheduled_at->format('d/m/Y') . ').');
+        }
     }
 
     public function acceptAssignment(Request $request, PqrsTicket $ticket)
@@ -115,7 +152,7 @@ class ContractorController extends Controller
             'labor_cost' => (float) $data['labor_cost'],
             'material_cost' => (float) $data['material_cost'],
             // La tarifa administrativa la fija la inmobiliaria, no el formulario.
-            'administrative_cost' => (float) SystemSetting::get('quote_administrative_fee', 0),
+            'administrative_cost' => self::tarifaAdministrativa(),
             'description' => $data['description'],
             'pdf' => $request->file('pdf_path'),
         ], $request->user());
@@ -126,6 +163,7 @@ class ContractorController extends Controller
     public function startWork(Request $request, PqrsTicket $ticket)
     {
         $this->authorize('work', $ticket);
+        $this->asegurarQueLlegoLaVisita($ticket, 'work');
 
         $this->pqrs->startWork($ticket, $request->user());
 
@@ -139,22 +177,39 @@ class ContractorController extends Controller
     {
         $this->authorize('work', $ticket);
 
+        $esTrabajo = $ticket->status === 'in_progress';
+        if (! $esTrabajo && $ticket->status !== 'visit_scheduled_confirmed') {
+            return redirect()->route('contractors.admin')->with('error', 'Esta solicitud no tiene una visita pendiente por reportar.');
+        }
+        $this->asegurarQueLlegoLaVisita($ticket, $esTrabajo ? 'work' : 'diagnostic');
+
+        $ticket->load(['tenant', 'condominio', 'apartment.condominio', 'quotes', 'schedules.reports', 'assignments']);
+        $asignacion = $ticket->assignments->sortByDesc('id')->first() ?? new \App\Models\TicketAssignment();
+        $asignacion->setRelation('ticket', $ticket);
+
         return view('admin.contractors.register-schedule', [
-            'ticket' => $ticket,
-            'contractor' => auth()->user()->contractor,
-            'schedule' => $ticket->schedules()->whereNotNull('confirmed_at')->latest('confirmed_at')->first(),
+            'trabajo' => new TrabajoContratista($asignacion),
+            'esTrabajo' => $esTrabajo,
         ]);
     }
 
     public function reportVisit(Request $request, PqrsTicket $ticket)
     {
         $this->authorize('work', $ticket);
+        $this->asegurarQueLlegoLaVisita($ticket, $ticket->status === 'in_progress' ? 'work' : 'diagnostic');
 
         $data = $request->validate([
-            'report' => 'required|string',
-            'firma_arrendador' => 'nullable|string',
-            'media' => 'nullable|array',
-            'media.*' => 'file|mimes:jpg,jpeg,png,mp4,mov,avi|max:20480',
+            'report' => 'required|string|max:5000',
+            // Firma dibujada en el lienzo (PNG en base64).
+            'firma_arrendador' => ['nullable', 'string', 'max:3000000', 'regex:#^data:image/png;base64,[A-Za-z0-9+/=]+$#'],
+            'media' => 'nullable|array|max:15',
+            'media.*' => 'file|mimes:jpg,jpeg,png,webp,heic,mp4,mov,avi|max:20480',
+        ], [
+            'report.required' => 'Describe lo que encontraste o lo que hiciste.',
+            'firma_arrendador.regex' => 'La firma no es válida. Bórrala y vuelve a firmar.',
+            'media.max' => 'Puedes adjuntar hasta 15 archivos.',
+            'media.*.max' => 'Cada archivo puede pesar máximo 20 MB.',
+            'media.*.mimes' => 'Solo se aceptan fotos (JPG, PNG, WEBP, HEIC) o videos (MP4, MOV, AVI).',
         ]);
 
         $ticket = $this->pqrs->reportVisit(

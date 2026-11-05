@@ -386,12 +386,16 @@ class PqrsLifecycleTest extends TestCase
     {
         $ticket->refresh();
         $page = $this->get(route('pqrs.public.schedule', $ticket->public_token))->assertOk();
-        $option = $ticket->schedules()->whereNull('confirmed_at')->orderBy('scheduled_at')->firstOrFail();
+        $type = $ticket->status === PqrsWorkflow::WORK_SCHEDULED ? 'work' : 'diagnostic';
+        $option = $ticket->schedules()->where('type', $type)->whereNull('confirmed_at')->orderBy('scheduled_at')->firstOrFail();
         $page->assertSee('schedule_' . $option->id, false);
 
         $this->post(route('pqrs.public.schedule.confirm', $ticket->public_token), ['selected_option' => $option->id])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('pqrs.public.schedule', $ticket->public_token));
+
+        // Llega el día de la visita: el contratista solo puede reportar/iniciar desde ese día.
+        $this->travelTo($option->scheduled_at);
     }
 
     private function assertStatus(PqrsTicket $ticket, string $expected): void
