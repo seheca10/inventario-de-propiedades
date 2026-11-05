@@ -17,6 +17,7 @@ use App\Services\Pqrs\PqrsWorkflow;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -35,7 +36,17 @@ class PqrsScreensTest extends TestCase
         PqrsWorkflow::FINISHED, PqrsWorkflow::CLOSED, PqrsWorkflow::CANCELLED,
     ];
 
-    public function test_every_screen_renders_in_every_status(): void
+    /** Radicados de arrendatarios registrados y de personas que aún no existen en la BD. */
+    public static function quienRadica(): array
+    {
+        return [
+            'arrendatario registrado' => [true],
+            'persona no registrada (sin tenant, apartamento ni propietario)' => [false],
+        ];
+    }
+
+    #[DataProvider('quienRadica')]
+    public function test_every_screen_renders_in_every_status(bool $registrado): void
     {
         // Este test visita las páginas públicas ~50 veces; el límite por IP no aplica aquí.
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
@@ -46,6 +57,9 @@ class PqrsScreensTest extends TestCase
         $contractor = Contractor::create(['user_id' => $contractorUser->id, 'name' => 'Técnico', 'email' => 't@cartagenanorte.test', 'phone' => '3000000201']);
 
         $ticket = $this->ticketWithFullHistory($contractor);
+        if (! $registrado) {
+            $ticket->forceFill(['tenant_id' => null, 'apartment_id' => null, 'owner_id' => null, 'condominio_id' => null])->save();
+        }
         $quote = $ticket->quotes()->first();
 
         foreach (self::ALL_STATUSES as $status) {
@@ -59,7 +73,7 @@ class PqrsScreensTest extends TestCase
             $context = "pantalla con estado '{$status}'";
 
             $this->actingAs($operator)->get(route('pqrs.show-admin', $ticket))->assertOk();
-            $this->actingAs($operator)->get(route('pqrs.index'))->assertOk();
+            $this->actingAs($operator)->get(route('pqrs.index'))->assertOk()->assertSee('Arrendatario')->assertSee('3000000401');
             $this->actingAs($contractorUser)->get(route('contractors.admin'))->assertOk();
 
             auth()->logout();

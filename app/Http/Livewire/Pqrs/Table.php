@@ -61,6 +61,10 @@ class Table extends Component
             ->when($search, fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('ticket_number', 'like', "%{$search}%")
                 ->orWhere('contract_number', 'like', "%{$search}%")
+                // Radicados de personas aún no registradas
+                ->orWhere('reporter_name', 'like', "%{$search}%")
+                ->orWhere('reporter_document', 'like', "%{$search}%")
+                ->orWhere('reporter_phone', 'like', "%{$search}%")
                 ->orWhereHas('tenant', fn ($t) => $t
                     ->where('name', 'like', "%{$search}%")
                     ->orWhere('document_number', 'like', "%{$search}%"));

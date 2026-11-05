@@ -464,19 +464,22 @@
                     <div class="row">
                         <div class="col-6 mb-3">
                             <label class="info-label">Arrendatario</label>
-                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->tenant->name }}</p>
+                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->contact_name ?: '—' }}</p>
+                            @unless ($ticket->tenant)
+                                <span class="badge badge-warning">No registrado · se valida al revisar</span>
+                            @endunless
                         </div>
                         <div class="col-6 mb-3">
                             <label class="info-label">N° Documento</label>
-                            <p class="mb-0 font-weight-bold"><i class="fas fa-user mr-1 text-muted"></i>{{ $ticket->tenant->document_number }}</p>
+                            <p class="mb-0 font-weight-bold"><i class="fas fa-id-card mr-1 text-muted"></i>{{ $ticket->contact_document ?: '—' }}</p>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="info-label">Teléfono</label>
-                            <p class="mb-0 font-weight-bold">{{ $ticket->tenant->phone }}</p>
+                            <p class="mb-0 font-weight-bold">{{ $ticket->contact_phone ?: '—' }}</p>
                         </div>
                         <div class="col-6 mb-2">
                             <label class="info-label">Email</label>
-                            <p class="mb-0 small text-muted">{{ $ticket->tenant->email }}</p>
+                            <p class="mb-0 small text-muted">{{ $ticket->contact_email ?: '—' }}</p>
                         </div>
                     </div>
                 </div>

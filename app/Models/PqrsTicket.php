@@ -83,6 +83,11 @@ class PqrsTicket extends Model
         return $this->tenant?->name ?: $this->reporter_name;
     }
 
+    public function getContactDocumentAttribute(): ?string
+    {
+        return $this->tenant?->document_number ?: $this->reporter_document;
+    }
+
     public function getIsOpenAttribute(): bool
     {
         return ! in_array($this->status, \App\Services\Pqrs\PqrsWorkflow::FINAL_STATUSES, true);

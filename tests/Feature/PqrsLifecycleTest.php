@@ -241,6 +241,11 @@ class PqrsLifecycleTest extends TestCase
         $this->assertNull($ticket->tenant_id);
         $this->assertNull($ticket->reporter_email);
         Mail::assertNothingSent();
+
+        // El operador lo ve y lo encuentra por lo que digitó quien radicó.
+        $this->actingAs($this->operator)->get(route('pqrs.index'))->assertOk()->assertSee('Pedro Gil')->assertSee('No registrado');
+        Livewire::test(\App\Http\Livewire\Pqrs\Table::class)->set('search', 'Pedro')->assertSee($ticket->ticket_number);
+        Livewire::test(\App\Http\Livewire\Pqrs\Table::class)->set('search', '777')->assertSee($ticket->ticket_number);
     }
 
     public function test_recognized_identity_cannot_be_tampered_from_the_browser(): void

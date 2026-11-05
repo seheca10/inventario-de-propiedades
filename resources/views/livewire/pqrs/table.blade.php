@@ -261,11 +261,15 @@
                             </td>
 
                             <td class="align-middle">
-                                <span class="font-weight-bold">{{ $ticket->tenant->name }}</span>
+                                {{-- Radicado sin arrendatario registrado: se muestra lo que digitó quien reportó --}}
+                                <span class="font-weight-bold">{{ $ticket->contact_name ?: '—' }}</span>
+                                @unless ($ticket->tenant)
+                                    <br><span class="badge badge-warning">No registrado</span>
+                                @endunless
                             </td>
 
                             <td class="align-middle">
-                                <small>{{ $ticket->tenant->phone }}</small>
+                                <small>{{ $ticket->contact_phone ?: '—' }}</small>
                             </td>
 
                             {{-- Prioridad --}}
