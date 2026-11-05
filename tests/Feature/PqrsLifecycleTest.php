@@ -183,9 +183,9 @@ class PqrsLifecycleTest extends TestCase
             ->call('continuar')
             ->assertHasNoErrors()
             ->assertSee('Hola, Juan')
-            ->assertSee('Brisas del Norte · Bloque A · Apto 302')
             ->assertDontSee('Nombre completo')
             ->assertDontSee('Condominio')
+            ->assertDontSee('Brisas del Norte')
             ->set('category', 'Plomeria')
             ->set('issue_type', 'Fuga de agua')
             ->set('accepted_terms', true)
@@ -200,31 +200,26 @@ class PqrsLifecycleTest extends TestCase
         Mail::assertSent(PqrsTicketCreated::class, fn ($mail) => $mail->hasTo('j@cartagenanorte.test'));
     }
 
-    public function test_tenant_with_several_units_must_choose_one_of_their_own(): void
+    public function test_tenant_with_several_units_is_linked_and_operator_assigns_the_unit(): void
     {
         $tenant = Tenant::create(['name' => 'Ana Ruiz', 'document_number' => '555', 'email' => 'ana@cartagenanorte.test', 'phone' => '3005550000']);
         $otro = Apartment::create(['owner_id' => $this->owner->id, 'condominio_id' => $this->condominio->id, 'bloque' => 'B', 'numero_apartamento' => '101']);
-        $ajeno = Apartment::create(['owner_id' => $this->owner->id, 'condominio_id' => $this->condominio->id, 'bloque' => 'C', 'numero_apartamento' => '909']);
         $this->apartment->tenants()->attach($tenant->id, ['active' => true]);
         $otro->tenants()->attach($tenant->id, ['active' => true]);
 
-        $form = Livewire::test(CreateForm::class)
+        Livewire::test(CreateForm::class)
             ->set('reporter_document', '555')
             ->call('continuar')
-            ->assertSee('¿En cuál de tus inmuebles?')
             ->set('category', 'Plomeria')
             ->set('issue_type', 'Fuga de agua')
             ->set('accepted_terms', true)
             ->call('submit')
-            ->assertHasErrors(['apartment_id' => 'required'])
-            ->set('apartment_id', (string) $ajeno->id)
-            ->call('submit')
-            ->assertHasErrors(['apartment_id' => 'in'])
-            ->set('apartment_id', (string) $otro->id)
-            ->call('submit')
             ->assertHasNoErrors();
 
-        $this->assertSame($otro->id, PqrsTicket::latest('id')->value('apartment_id'));
+        $ticket = PqrsTicket::latest('id')->firstOrFail();
+        $this->assertSame($tenant->id, $ticket->tenant_id);
+        $this->assertNull($ticket->apartment_id);
+        $this->assertSame(PqrsWorkflow::CREATED, $ticket->status);
     }
 
     public function test_unregistered_person_can_file_without_email(): void
@@ -235,9 +230,6 @@ class PqrsLifecycleTest extends TestCase
             ->assertSee('No la encontramos registrada')
             ->set('reporter_name', 'Pedro Gil')
             ->set('reporter_phone', '3007770000')
-            ->set('condominio_id', $this->condominio->id)
-            ->set('reported_block', 'A')
-            ->set('reported_unit', '302')
             ->set('category', 'Plomeria')
             ->set('issue_type', 'Fuga de agua')
             ->set('accepted_terms', true)
@@ -350,9 +342,6 @@ class PqrsLifecycleTest extends TestCase
             ->set('reporter_name', 'Juan Castro')
             ->set('reporter_phone', '3000000401')
             ->set('reporter_email', 'juan@cartagenanorte.test')
-            ->set('condominio_id', $this->condominio->id)
-            ->set('reported_block', ' a ')
-            ->set('reported_unit', '302')
             ->set('category', 'Plomeria')
             ->set('issue_type', 'Fuga de agua')
             ->set('accepted_terms', true)

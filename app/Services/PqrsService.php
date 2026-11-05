@@ -47,20 +47,20 @@ class PqrsService
     // =========================================================================
 
     /**
-     * Radicación pública del arrendatario. Nunca escribe en `tenants` ni revela
-     * datos guardados: si la cédula corresponde a un arrendatario activo de ese
-     * apartamento se vincula; si no, queda con los datos digitados para que el
-     * operador verifique al validar.
+     * Radicación pública del arrendatario. Nunca escribe en `tenants`.
      *
-     * @param  array{condominio_id:int, reported_block:string, reported_unit:string,
-     *               reporter_name:string, reporter_document:string, reporter_email:string,
-     *               reporter_phone:string, category:string, issue_type:string, description?:string}  $data
+     * El formulario público no pide el inmueble: si la cédula es de un arrendatario
+     * con un único apartamento activo, se vincula solo; si no, el operador lo
+     * asigna al validar. Se aceptan también condominio/bloque/apto (opcionales).
+     *
+     * @param  array{reporter_name:string, reporter_document:string, reporter_email:?string,
+     *               reporter_phone:string, category:string, issue_type:string, description?:string,
+     *               condominio_id?:int, reported_block?:string, reported_unit?:string}  $data
      */
     public function createFromTenant(array $data): PqrsTicket
     {
         $ticket = DB::transaction(function () use ($data) {
-            $apartment = $this->findApartment($data['condominio_id'], $data['reported_block'], $data['reported_unit']);
-            $tenant = $apartment ? $this->findActiveTenant($apartment, $data['reporter_document']) : null;
+            [$apartment, $tenant] = $this->identifyReporter($data);
 
             $ticket = PqrsTicket::create([
                 'source' => PqrsTicket::SOURCE_TENANT,
@@ -72,17 +72,19 @@ class PqrsService
                 'reporter_document' => trim($data['reporter_document']),
                 'reporter_email' => $data['reporter_email'],
                 'reporter_phone' => $data['reporter_phone'],
-                'condominio_id' => $data['condominio_id'],
-                'reported_block' => $data['reported_block'],
-                'reported_unit' => $data['reported_unit'],
+                'condominio_id' => $apartment?->condominio_id ?? ($data['condominio_id'] ?? null),
+                'reported_block' => $apartment?->bloque ?? ($data['reported_block'] ?? null),
+                'reported_unit' => $apartment?->numero_apartamento ?? ($data['reported_unit'] ?? null),
                 'apartment_id' => $apartment?->id,
                 'owner_id' => $apartment?->owner_id,
                 'tenant_id' => $tenant?->id,
             ]);
 
-            $this->logCreation($ticket, null, $tenant
-                ? 'Radicado por el arrendatario (identidad coincide con el apartamento).'
-                : 'Radicado por el arrendatario (pendiente verificar identidad y apartamento).');
+            $this->logCreation($ticket, null, match (true) {
+                $tenant && $apartment => 'Radicado por el arrendatario registrado (apartamento identificado).',
+                (bool) $tenant => 'Radicado por el arrendatario registrado (pendiente asignar apartamento).',
+                default => 'Radicado por una persona no registrada (pendiente verificar identidad y apartamento).',
+            });
 
             return $ticket;
         });
@@ -371,6 +373,25 @@ class PqrsService
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    /**
+     * Apartamento y arrendatario del radicado, solo cuando no hay ambigüedad.
+     *
+     * @return array{0: ?Apartment, 1: ?Tenant}
+     */
+    private function identifyReporter(array $data): array
+    {
+        if (! empty($data['condominio_id']) && ! empty($data['reported_block']) && ! empty($data['reported_unit'])) {
+            $apartment = $this->findApartment((int) $data['condominio_id'], $data['reported_block'], $data['reported_unit']);
+
+            return [$apartment, $apartment ? $this->findActiveTenant($apartment, $data['reporter_document']) : null];
+        }
+
+        $tenant = Tenant::where('document_number', trim($data['reporter_document']))->first();
+        $apartments = $tenant ? $tenant->apartments()->wherePivot('active', true)->get() : collect();
+
+        return [$apartments->count() === 1 ? $apartments->first() : null, $tenant];
+    }
 
     private function findApartment(int $condominioId, string $block, string $unit): ?Apartment
     {

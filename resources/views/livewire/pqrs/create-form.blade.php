@@ -80,7 +80,7 @@
                     </div>
 
                     {{-- Datos de contacto: solo si no está registrado (o no tenemos su WhatsApp) --}}
-                    @if (! $tenantId || $pidePhone)
+                    @if ($pidePhone)
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             @unless ($tenantId)
                                 <div class="sm:col-span-2">
@@ -110,48 +110,6 @@
                                     @error('reporter_email') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                                 </div>
                             @endunless
-                        </div>
-                    @endif
-
-                    {{-- Inmueble --}}
-                    @if (count($inmuebles) === 1)
-                        <div class="text-sm">
-                            <p class="{{ $labelClass }}">Inmueble</p>
-                            <p class="font-semibold text-gray-800">{{ reset($inmuebles) }}</p>
-                        </div>
-                    @elseif (count($inmuebles) > 1)
-                        <div>
-                            <label for="apartment_id" class="{{ $labelClass }}">¿En cuál de tus inmuebles? <span class="text-red-600">*</span></label>
-                            <select wire:model="apartment_id" id="apartment_id" class="{{ $inputClass }}">
-                                <option value="">Selecciona</option>
-                                @foreach ($inmuebles as $id => $etiqueta)
-                                    <option value="{{ $id }}">{{ $etiqueta }}</option>
-                                @endforeach
-                            </select>
-                            @error('apartment_id') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                        </div>
-                    @else
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                            <div class="col-span-2 sm:col-span-1">
-                                <label for="condominio_id" class="{{ $labelClass }}">Condominio <span class="text-red-600">*</span></label>
-                                <select wire:model="condominio_id" id="condominio_id" class="{{ $inputClass }}">
-                                    <option value="">Selecciona</option>
-                                    @foreach ($condominiums as $condominium)
-                                        <option value="{{ $condominium->id }}">{{ ucfirst($condominium->nombre) }}</option>
-                                    @endforeach
-                                </select>
-                                @error('condominio_id') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label for="reported_block" class="{{ $labelClass }}">Bloque / Torre <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model="reported_block" id="reported_block" class="{{ $inputClass }}" placeholder="Ej: 2">
-                                @error('reported_block') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label for="reported_unit" class="{{ $labelClass }}">Apto <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model="reported_unit" id="reported_unit" class="{{ $inputClass }}" placeholder="Ej: 305">
-                                @error('reported_unit') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
                         </div>
                     @endif
 
