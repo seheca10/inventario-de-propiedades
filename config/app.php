@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Versión del sistema de inventarios (se muestra en el pie de los documentos).
+    'version' => env('APP_VERSION', '2.0'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

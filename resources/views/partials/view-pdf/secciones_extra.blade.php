@@ -9,7 +9,7 @@
             <tr>
                 @foreach ($par as $campo => $valor)
                     <td colspan="5" class="campo">{{ \App\Services\SeccionFields::formatNombreCampo($campo) }}</td>
-                    <td colspan="1"><span class="valor">{{ $valor ?: '—' }}</span></td>
+                    <td colspan="1">{!! \App\Support\DocumentoInventario::estado($valor ?: '—') !!}</td>
                 @endforeach
                 @if (count($par) === 1)
                     <td colspan="6"></td>
