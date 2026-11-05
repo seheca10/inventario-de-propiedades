@@ -153,6 +153,9 @@ class PqrsLifecycleTest extends TestCase
 
         Livewire::test(CreateForm::class)
             ->set('reporter_document', '999')
+            ->call('continuar')
+            ->assertSee('Hola, Persona')
+            ->assertSee('9999')
             ->assertDontSee('Persona Registrada')
             ->assertDontSee('secreto@cartagenanorte.test')
             ->assertDontSee('3009999999');
@@ -168,6 +171,94 @@ class PqrsLifecycleTest extends TestCase
         $this->assertSame($tenant->id, $ticket->tenant_id);
         $this->assertSame($this->apartment->id, $ticket->apartment_id);
         $this->assertSame($this->owner->id, $ticket->owner_id);
+    }
+
+    public function test_registered_tenant_only_picks_what_happened(): void
+    {
+        $tenant = Tenant::create(['name' => 'Juan Castro', 'document_number' => '1143000001', 'email' => 'j@cartagenanorte.test', 'phone' => '300 000 0401']);
+        $this->apartment->tenants()->attach($tenant->id, ['active' => true]);
+
+        Livewire::test(CreateForm::class)
+            ->set('reporter_document', '1.143.000.001')
+            ->call('continuar')
+            ->assertHasNoErrors()
+            ->assertSee('Hola, Juan')
+            ->assertSee('Brisas del Norte · Bloque A · Apto 302')
+            ->assertDontSee('Nombre completo')
+            ->assertDontSee('Condominio')
+            ->set('category', 'Plomeria')
+            ->set('issue_type', 'Fuga de agua')
+            ->set('accepted_terms', true)
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSee('Recibimos tu solicitud');
+
+        $ticket = PqrsTicket::latest('id')->firstOrFail();
+        $this->assertSame($tenant->id, $ticket->tenant_id);
+        $this->assertSame($this->apartment->id, $ticket->apartment_id);
+        $this->assertSame('Juan Castro', $ticket->reporter_name);
+        Mail::assertSent(PqrsTicketCreated::class, fn ($mail) => $mail->hasTo('j@cartagenanorte.test'));
+    }
+
+    public function test_tenant_with_several_units_must_choose_one_of_their_own(): void
+    {
+        $tenant = Tenant::create(['name' => 'Ana Ruiz', 'document_number' => '555', 'email' => 'ana@cartagenanorte.test', 'phone' => '3005550000']);
+        $otro = Apartment::create(['owner_id' => $this->owner->id, 'condominio_id' => $this->condominio->id, 'bloque' => 'B', 'numero_apartamento' => '101']);
+        $ajeno = Apartment::create(['owner_id' => $this->owner->id, 'condominio_id' => $this->condominio->id, 'bloque' => 'C', 'numero_apartamento' => '909']);
+        $this->apartment->tenants()->attach($tenant->id, ['active' => true]);
+        $otro->tenants()->attach($tenant->id, ['active' => true]);
+
+        $form = Livewire::test(CreateForm::class)
+            ->set('reporter_document', '555')
+            ->call('continuar')
+            ->assertSee('¿En cuál de tus inmuebles?')
+            ->set('category', 'Plomeria')
+            ->set('issue_type', 'Fuga de agua')
+            ->set('accepted_terms', true)
+            ->call('submit')
+            ->assertHasErrors(['apartment_id' => 'required'])
+            ->set('apartment_id', (string) $ajeno->id)
+            ->call('submit')
+            ->assertHasErrors(['apartment_id' => 'in'])
+            ->set('apartment_id', (string) $otro->id)
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        $this->assertSame($otro->id, PqrsTicket::latest('id')->value('apartment_id'));
+    }
+
+    public function test_unregistered_person_can_file_without_email(): void
+    {
+        Livewire::test(CreateForm::class)
+            ->set('reporter_document', '777')
+            ->call('continuar')
+            ->assertSee('No la encontramos registrada')
+            ->set('reporter_name', 'Pedro Gil')
+            ->set('reporter_phone', '3007770000')
+            ->set('condominio_id', $this->condominio->id)
+            ->set('reported_block', 'A')
+            ->set('reported_unit', '302')
+            ->set('category', 'Plomeria')
+            ->set('issue_type', 'Fuga de agua')
+            ->set('accepted_terms', true)
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSee('Recibimos tu solicitud');
+
+        $ticket = PqrsTicket::latest('id')->firstOrFail();
+        $this->assertNull($ticket->tenant_id);
+        $this->assertNull($ticket->reporter_email);
+        Mail::assertNothingSent();
+    }
+
+    public function test_recognized_identity_cannot_be_tampered_from_the_browser(): void
+    {
+        $this->expectException(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+        Livewire::test(CreateForm::class)
+            ->set('reporter_document', '777')
+            ->call('continuar')
+            ->set('tenantId', 1);
     }
 
     public function test_public_pages_require_the_secret_token_not_the_id(): void
@@ -255,6 +346,7 @@ class PqrsLifecycleTest extends TestCase
     {
         Livewire::test(CreateForm::class)
             ->set('reporter_document', '1143000001')
+            ->call('continuar')
             ->set('reporter_name', 'Juan Castro')
             ->set('reporter_phone', '3000000401')
             ->set('reporter_email', 'juan@cartagenanorte.test')

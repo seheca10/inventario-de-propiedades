@@ -1,6 +1,7 @@
 @php
     $inputClass = 'block w-full px-4 py-3.5 border border-gray-200 rounded-xl bg-gray-50/50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 focus:bg-white transition-all text-sm';
     $labelClass = 'block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2';
+    $buttonClass = 'w-full flex justify-center items-center space-x-3 py-4 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-[#002855] hover:bg-[#001f42] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
     $whatsAppIcon = 'M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.713-1.455L0 24zm6.59-4.846c1.66.986 3.296 1.489 4.973 1.491 5.482 0 9.938-4.46 9.94-9.94.001-2.65-1.02-5.141-2.871-6.995C16.832 1.859 14.34.839 11.7 1.839c-5.485 0-9.94 4.46-9.942 9.941-.001 1.814.501 3.493 1.493 5.148l-.994 3.633 3.73-.978zm11.567-5.32c-.29-.145-1.71-.846-1.976-.941-.266-.096-.46-.145-.652.146-.192.29-.741.941-.908 1.134-.167.192-.334.217-.624.073-.29-.145-1.223-.45-2.33-1.439-.86-.767-1.44-1.716-1.608-2.008-.168-.291-.018-.447.127-.591.13-.13.29-.34.436-.509.145-.17.193-.291.29-.485.097-.193.048-.364-.025-.509-.072-.145-.652-1.573-.893-2.152-.234-.564-.472-.488-.652-.497-.168-.008-.363-.01-.559-.01-.195 0-.513.073-.781.364-.268.292-1.023 1.001-1.023 2.441 0 1.44 1.047 2.839 1.192 3.033.145.193 2.062 3.149 4.994 4.415.698.301 1.244.48 1.67.615.702.224 1.342.193 1.848.118.563-.083 1.71-.699 1.951-1.374.24-.674.24-1.253.168-1.374-.072-.121-.266-.193-.556-.338z';
 @endphp
 
@@ -25,7 +26,7 @@
 
                     <div class="text-left bg-slate-50 p-4 rounded-xl border border-gray-100">
                         <p class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Guarda este enlace</p>
-                        <p class="text-xs text-gray-500 mb-2">Con él puedes consultar el estado de tu solicitud y elegir la fecha de la visita. También te lo enviamos al correo.</p>
+                        <p class="text-xs text-gray-500 mb-2">Con él puedes consultar el estado de tu solicitud y elegir la fecha de la visita. Si tenemos tu correo, también te lo enviamos.</p>
                         <a href="{{ $trackingUrl }}" class="text-sm font-semibold text-blue-600 hover:underline break-all">{{ $trackingUrl }}</a>
                     </div>
 
@@ -35,80 +36,131 @@
                         <span>Avisar a la inmobiliaria por WhatsApp</span>
                     </a>
                 </div>
+            @elseif ($paso === 'cedula')
+                {{-- PASO 1: SOLO LA CÉDULA --}}
+                <form wire:submit.prevent="continuar" class="space-y-5">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-800">¿Cuál es tu número de cédula?</h3>
+                        <p class="text-xs text-gray-500 mt-1">Si ya eres arrendatario con nosotros, no tendrás que escribir nada más sobre ti.</p>
+                    </div>
+
+                    <div>
+                        <label for="reporter_document" class="{{ $labelClass }}">Número de cédula</label>
+                        <input type="text" inputmode="numeric" wire:model="reporter_document" id="reporter_document" autofocus
+                               class="{{ $inputClass }} text-lg tracking-wide" placeholder="Ej. 1047123456" autocomplete="off">
+                        @error('reporter_document') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                    </div>
+
+                    <button type="submit" wire:loading.attr="disabled" class="{{ $buttonClass }}">
+                        <span wire:loading.remove wire:target="continuar">Continuar</span>
+                        <span wire:loading wire:target="continuar">Verificando...</span>
+                    </button>
+                </form>
             @else
+                {{-- PASO 2: LA SOLICITUD --}}
                 <form wire:submit.prevent="submit" class="space-y-6">
 
-                    {{-- DATOS DE CONTACTO --}}
-                    <div class="space-y-5">
-                        <div>
-                            <h3 class="text-sm font-bold text-gray-800">Tus datos de contacto</h3>
-                            <p class="text-xs text-gray-500 mt-1">Los usaremos para comunicarnos contigo sobre esta solicitud.</p>
+                    {{-- Quién radica --}}
+                    <div class="flex items-start justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-gray-100">
+                        <div class="text-sm">
+                            @if ($saludo)
+                                <p class="font-bold text-gray-900">¡Hola, {{ $saludo }}!</p>
+                                <p class="text-gray-500 text-xs mt-0.5">
+                                    Ya tenemos tus datos.
+                                    @if ($telefonoOculto) Te contactaremos al WhatsApp terminado en <b>{{ $telefonoOculto }}</b>. @endif
+                                </p>
+                            @else
+                                <p class="font-bold text-gray-900">Cédula {{ $reporter_document }}</p>
+                                <p class="text-gray-500 text-xs mt-0.5">No la encontramos registrada. Déjanos un par de datos para contactarte.</p>
+                            @endif
                         </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <div>
-                                <label for="reporter_document" class="{{ $labelClass }}">Número de cédula <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model="reporter_document" id="reporter_document" class="{{ $inputClass }}" placeholder="Ej. 1047123456" autocomplete="off">
-                                @error('reporter_document') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-
-                            <div>
-                                <label for="reporter_name" class="{{ $labelClass }}">Nombre completo <span class="text-red-600">*</span></label>
-                                <input type="text" wire:model="reporter_name" id="reporter_name" class="{{ $inputClass }}" placeholder="Ej. Juan Pérez" autocomplete="name">
-                                @error('reporter_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-
-                            <div>
-                                <label for="reporter_phone" class="{{ $labelClass }}">Número de WhatsApp <span class="text-red-600">*</span></label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                                        <span class="text-sm font-semibold text-gray-400">+57</span>
-                                    </div>
-                                    <input type="tel" wire:model="reporter_phone" id="reporter_phone" class="{{ $inputClass }} pl-14" placeholder="300 123 4567" autocomplete="tel">
-                                </div>
-                                @error('reporter_phone') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-
-                            <div>
-                                <label for="reporter_email" class="{{ $labelClass }}">Correo electrónico <span class="text-red-600">*</span></label>
-                                <input type="email" wire:model="reporter_email" id="reporter_email" class="{{ $inputClass }}" placeholder="usuario@correo.com" autocomplete="email">
-                                @error('reporter_email') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                            </div>
-                        </div>
+                        <button type="button" wire:click="cambiarCedula" class="text-xs font-semibold text-blue-600 hover:underline whitespace-nowrap cursor-pointer">
+                            {{ $saludo ? 'No soy yo' : 'Cambiar' }}
+                        </button>
                     </div>
 
-                    {{-- INMUEBLE --}}
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    {{-- Datos de contacto: solo si no está registrado (o no tenemos su WhatsApp) --}}
+                    @if (! $tenantId || $pidePhone)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            @unless ($tenantId)
+                                <div class="sm:col-span-2">
+                                    <label for="reporter_name" class="{{ $labelClass }}">Nombre completo <span class="text-red-600">*</span></label>
+                                    <input type="text" wire:model="reporter_name" id="reporter_name" class="{{ $inputClass }}" placeholder="Ej. Juan Pérez" autocomplete="name">
+                                    @error('reporter_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                                </div>
+                            @endunless
+
+                            @if ($pidePhone)
+                                <div>
+                                    <label for="reporter_phone" class="{{ $labelClass }}">WhatsApp <span class="text-red-600">*</span></label>
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                            <span class="text-sm font-semibold text-gray-400">+57</span>
+                                        </div>
+                                        <input type="tel" inputmode="tel" wire:model="reporter_phone" id="reporter_phone" class="{{ $inputClass }} pl-14" placeholder="300 123 4567" autocomplete="tel">
+                                    </div>
+                                    @error('reporter_phone') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                                </div>
+                            @endif
+
+                            @unless ($tenantId)
+                                <div>
+                                    <label for="reporter_email" class="{{ $labelClass }}">Correo <span class="normal-case font-normal text-gray-400">(opcional)</span></label>
+                                    <input type="email" inputmode="email" wire:model="reporter_email" id="reporter_email" class="{{ $inputClass }}" placeholder="usuario@correo.com" autocomplete="email">
+                                    @error('reporter_email') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                                </div>
+                            @endunless
+                        </div>
+                    @endif
+
+                    {{-- Inmueble --}}
+                    @if (count($inmuebles) === 1)
+                        <div class="text-sm">
+                            <p class="{{ $labelClass }}">Inmueble</p>
+                            <p class="font-semibold text-gray-800">{{ reset($inmuebles) }}</p>
+                        </div>
+                    @elseif (count($inmuebles) > 1)
                         <div>
-                            <label for="condominio_id" class="{{ $labelClass }}">Condominio <span class="text-red-600">*</span></label>
-                            <select wire:model="condominio_id" id="condominio_id" class="{{ $inputClass }}">
+                            <label for="apartment_id" class="{{ $labelClass }}">¿En cuál de tus inmuebles? <span class="text-red-600">*</span></label>
+                            <select wire:model="apartment_id" id="apartment_id" class="{{ $inputClass }}">
                                 <option value="">Selecciona</option>
-                                @foreach ($condominiums as $condominium)
-                                    <option value="{{ $condominium->id }}">{{ ucfirst($condominium->nombre) }}</option>
+                                @foreach ($inmuebles as $id => $etiqueta)
+                                    <option value="{{ $id }}">{{ $etiqueta }}</option>
                                 @endforeach
                             </select>
-                            @error('condominio_id') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                            @error('apartment_id') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                         </div>
-
-                        <div>
-                            <label for="reported_block" class="{{ $labelClass }}">Bloque / Torre <span class="text-red-600">*</span></label>
-                            <input type="text" wire:model="reported_block" id="reported_block" class="{{ $inputClass }}" placeholder="Ej: 2">
-                            @error('reported_block') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                    @else
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                            <div class="col-span-2 sm:col-span-1">
+                                <label for="condominio_id" class="{{ $labelClass }}">Condominio <span class="text-red-600">*</span></label>
+                                <select wire:model="condominio_id" id="condominio_id" class="{{ $inputClass }}">
+                                    <option value="">Selecciona</option>
+                                    @foreach ($condominiums as $condominium)
+                                        <option value="{{ $condominium->id }}">{{ ucfirst($condominium->nombre) }}</option>
+                                    @endforeach
+                                </select>
+                                @error('condominio_id') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="reported_block" class="{{ $labelClass }}">Bloque / Torre <span class="text-red-600">*</span></label>
+                                <input type="text" wire:model="reported_block" id="reported_block" class="{{ $inputClass }}" placeholder="Ej: 2">
+                                @error('reported_block') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="reported_unit" class="{{ $labelClass }}">Apto <span class="text-red-600">*</span></label>
+                                <input type="text" wire:model="reported_unit" id="reported_unit" class="{{ $inputClass }}" placeholder="Ej: 305">
+                                @error('reported_unit') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                            </div>
                         </div>
+                    @endif
 
-                        <div>
-                            <label for="reported_unit" class="{{ $labelClass }}">N° Apartamento <span class="text-red-600">*</span></label>
-                            <input type="text" wire:model="reported_unit" id="reported_unit" class="{{ $inputClass }}" placeholder="Ej: 305">
-                            @error('reported_unit') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-                        </div>
-                    </div>
-
-                    {{-- CATEGORÍA Y TIPO --}}
+                    {{-- Qué pasó --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
-                            <label for="category" class="{{ $labelClass }}">Categoría <span class="text-red-600">*</span></label>
+                            <label for="category" class="{{ $labelClass }}">Tipo de daño <span class="text-red-600">*</span></label>
                             <select wire:model.live="category" id="category" class="{{ $inputClass }}">
-                                <option value="">Selecciona una categoría</option>
+                                <option value="">Selecciona</option>
                                 @foreach ($categories as $categoryName)
                                     <option value="{{ $categoryName }}">{{ ucfirst($categoryName) }}</option>
                                 @endforeach
@@ -117,10 +169,10 @@
                         </div>
 
                         <div>
-                            <label for="issue_type" class="{{ $labelClass }}">Tipo de problema <span class="text-red-600">*</span></label>
+                            <label for="issue_type" class="{{ $labelClass }}">¿Qué pasó? <span class="text-red-600">*</span></label>
                             <select wire:model="issue_type" id="issue_type" {{ empty($category) ? 'disabled' : '' }}
                                     class="{{ $inputClass }} disabled:opacity-50 disabled:bg-gray-100">
-                                <option value="">Selecciona el problema</option>
+                                <option value="">Selecciona</option>
                                 @foreach ($issueTypes as $type)
                                     <option value="{{ $type }}">{{ $type }}</option>
                                 @endforeach
@@ -129,37 +181,29 @@
                         </div>
                     </div>
 
-                    {{-- DESCRIPCIÓN --}}
                     <div>
-                        <label for="description" class="{{ $labelClass }}">Descripción adicional</label>
-                        <textarea wire:model="description" id="description" rows="4" class="{{ $inputClass }}" placeholder="Describe el problema con más detalle..."></textarea>
+                        <label for="description" class="{{ $labelClass }}">Cuéntanos más <span class="normal-case font-normal text-gray-400">(opcional)</span></label>
+                        <textarea wire:model="description" id="description" rows="3" class="{{ $inputClass }}" placeholder="Ej. Sale agua debajo del lavaplatos desde ayer"></textarea>
                         @error('description') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
 
-                    {{-- TRATAMIENTO DE DATOS --}}
-                    <div class="bg-slate-50 p-4 rounded-xl border border-gray-100">
-                        <div class="flex items-start">
-                            <div class="flex items-center h-5">
-                                <input id="accepted_terms" type="checkbox" wire:model="accepted_terms" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
-                            </div>
-                            <div class="ml-3 text-xs leading-5">
-                                <label for="accepted_terms" class="font-medium text-gray-500 cursor-pointer select-none">
-                                    Autorizo el tratamiento de mis datos personales de acuerdo con la
-                                    <a href="#" class="text-blue-600 hover:underline font-semibold">política de privacidad</a>.
-                                </label>
-                            </div>
-                        </div>
+                    <div>
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input type="checkbox" wire:model="accepted_terms" class="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                            <span class="text-xs leading-5 text-gray-500">
+                                Autorizo el tratamiento de mis datos personales de acuerdo con la
+                                <a href="#" class="text-blue-600 hover:underline font-semibold">política de privacidad</a>.
+                            </span>
+                        </label>
                         @error('accepted_terms') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
 
-                    {{-- BOTÓN --}}
-                    <button type="submit" wire:loading.attr="disabled"
-                            class="w-full flex justify-center items-center space-x-3 py-4 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-[#002855] hover:bg-[#001f42] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                    <button type="submit" wire:loading.attr="disabled" class="{{ $buttonClass }}">
                         <svg wire:loading wire:target="submit" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                         </svg>
-                        <span wire:loading.remove wire:target="submit">Radicar solicitud</span>
+                        <span wire:loading.remove wire:target="submit">Enviar solicitud</span>
                         <span wire:loading wire:target="submit">Enviando...</span>
                     </button>
                 </form>
