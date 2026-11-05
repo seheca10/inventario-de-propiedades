@@ -13,7 +13,7 @@
         body { margin: 0; background-color: #E9ECF3; font-family: "Helvetica", "Arial", sans-serif; }
 
         .toolbar { position: sticky; top: 0; z-index: 10; background-color: #2E2A72; color: #FFFFFF; box-shadow: 0 2px 10px rgba(20, 18, 60, 0.25); }
-        .toolbar-inner { max-width: 900px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .toolbar-inner { max-width: 1000px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
         .toolbar-info { flex: 1; min-width: 180px; }
         .toolbar-info .codigo { font-weight: bold; font-size: 15px; }
         .toolbar-info .sub { font-size: 12px; color: #C9C7EE; }
@@ -26,16 +26,19 @@
         .btn-light { background-color: #FFFFFF; color: #2E2A72; }
         .btn-light:hover { background-color: #F1F0FB; }
 
-        .aviso-ok { max-width: 900px; margin: 16px auto 0 auto; padding: 0 16px; box-sizing: border-box; }
+        .aviso-ok { max-width: 1000px; margin: 16px auto 0 auto; padding: 0 16px; box-sizing: border-box; }
         .aviso-ok div { background-color: #E6F6EC; color: #1E7B45; border: 1px solid #A9DDBC; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
         .aviso-ok i { margin-right: 6px; }
         @media print { .aviso-ok { display: none; } }
 
-        .pagina { max-width: 900px; margin: 24px auto 40px auto; padding: 0 16px; box-sizing: border-box; }
+        .pagina { max-width: 1000px; margin: 24px auto 40px auto; padding: 0 16px; box-sizing: border-box; }
         .hoja { background-color: #FFFFFF; border-radius: 6px; box-shadow: 0 6px 24px rgba(20, 18, 60, 0.12); padding: 40px 44px; overflow-x: auto; }
+        /* Los tamaños del documento están pensados para A4; en pantalla se amplía (el PDF no cambia). */
+        .hoja .doc { zoom: 1.25; }
 
         @media (max-width: 640px) {
             .hoja { padding: 20px 16px; }
+            .hoja .doc { zoom: 1.1; }
             .btn span { display: none; } /* solo íconos en pantallas pequeñas */
             .doc-header .titulo { text-align: left; }
             .doc-header .logo img { width: 150px; }
@@ -46,6 +49,7 @@
             .toolbar { display: none; }
             .pagina { margin: 0; padding: 0; max-width: none; }
             .hoja { box-shadow: none; border-radius: 0; padding: 0; }
+            .hoja .doc { zoom: 1; }
         }
     </style>
 </head>
