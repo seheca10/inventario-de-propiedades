@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Contractor;
 use App\Models\Owner;
 use App\Models\PqrsTicket;
+use App\Models\TicketAttachment;
 use App\Services\PqrsService;
 use Illuminate\Http\Request;
 
@@ -111,6 +112,19 @@ class PqrsController extends Controller
 
         return redirect()->route('pqrs.show-admin', $ticket)
             ->with('success', "Ticket {$ticket->ticket_number} cerrado correctamente.");
+    }
+
+    /**
+     * El operador carga fotos del daño que recibió por otro medio (p. ej. WhatsApp).
+     */
+    public function addPhotos(Request $request, PqrsTicket $ticket)
+    {
+        $request->validate(TicketAttachment::reglasFotosDelDano(), TicketAttachment::mensajesFotosDelDano());
+
+        $total = $this->pqrs->addDamagePhotos($ticket, $request->file('fotos', []), $request->user());
+
+        return redirect()->to(route('pqrs.show-admin', $ticket) . '#fotos')
+            ->with('success', "Se agregaron {$total} foto(s). El técnico ya puede verlas.");
     }
 
     public function cancelTicket(Request $request, PqrsTicket $ticket)

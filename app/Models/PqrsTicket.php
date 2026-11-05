@@ -109,6 +109,18 @@ class PqrsTicket extends Model
         return $this->hasMany(TicketAttachment::class, 'pqrs_ticket_id');
     }
 
+    /** Fotos del daño (las que ve el técnico antes de la visita). */
+    public function damagePhotos(): HasMany
+    {
+        return $this->attachments()->where('stage', TicketAttachment::STAGE_REPORT)->orderBy('id');
+    }
+
+    /** Si todavía se pueden agregar fotos del daño. */
+    public function getAcceptsDamagePhotosAttribute(): bool
+    {
+        return ! in_array($this->status, ['finished', 'closed', 'cancelled'], true);
+    }
+
     /**
      * Relación con el reporte final de cierre.
      */
@@ -220,6 +232,8 @@ class PqrsTicket extends Model
         $message = match ($actionType) {
             'default' => "Hola *{$agencyName}*, acabo de registrar el radicado *{$this->ticket_number}* para el inmueble {$inmueble}. Seguimiento: \n{$urlPublica}",
             'validated' => "Hola *{$arrendatario}*, tu reporte *{$this->ticket_number}* por *{$motivo}* fue recibido y validado por *{$agencyName}*. Sigue tu solicitud aquí: \n{$urlPublica}",
+            // El arrendatario sube las fotos en su página de seguimiento (destino: su teléfono).
+            'request_photos' => "Hola *{$arrendatario}*, para que el técnico llegue preparado a revisar *{$motivo}* (radicado *{$this->ticket_number}*), envíanos fotos del daño. Puedes subirlas aquí: \n{$urlPublica}#fotos",
             'assigned_pending_accept' => "Hola *{$contratista}*, tienes un nuevo caso disponible (#{$this->ticket_number}). Por favor acéptalo aquí: \n{$urlContratista}",
             'visitScheduled' => "Hola *{$arrendatario}*, por favor selecciona el horario para la *visita de diagnóstico* del reporte *{$this->ticket_number}*: \n{$urlAgenda}",
             'scheduled' => "Hola *{$agencyName}*, el arrendatario del radicado *{$this->ticket_number}* ya eligió fecha de diagnóstico: *{$fechaDiag}*.",

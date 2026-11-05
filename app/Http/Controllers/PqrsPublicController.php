@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PqrsTicket;
+use App\Models\TicketAttachment;
 use App\Models\TicketQuote;
 use App\Services\CalendarService;
 use App\Services\Pqrs\PqrsWorkflow;
@@ -35,9 +36,24 @@ class PqrsPublicController extends Controller
             'rating',
             'closure',
             'quotes',
+            'damagePhotos',
         ]);
 
         return view('admin.pqrs.tenant.show-pqrs-status', compact('ticket'));
+    }
+
+    /**
+     * El arrendatario agrega fotos del daño desde su enlace de seguimiento.
+     */
+    public function addPhotos(Request $request, string $token)
+    {
+        $ticket = $this->ticketByToken($token);
+        $request->validate(TicketAttachment::reglasFotosDelDano(), TicketAttachment::mensajesFotosDelDano());
+
+        $total = $this->pqrs->addDamagePhotos($ticket, $request->file('fotos', []));
+
+        return redirect()->to(route('pqrs.public.show', $token) . '#fotos')
+            ->with('success', $total === 1 ? '¡Gracias! Recibimos tu foto.' : "¡Gracias! Recibimos tus {$total} fotos.");
     }
 
     public function schedule(string $token)

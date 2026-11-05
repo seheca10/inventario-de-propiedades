@@ -72,6 +72,15 @@
             </div>
         @endif
 
+        @if ($ticket->damagePhotos->isNotEmpty())
+            <div>
+                <div class="ct-label mb-1"><i class="fas fa-camera"></i> Fotos del daño ({{ $ticket->damagePhotos->count() }})</div>
+                @include('partials.pqrs.fotos.galeria', ['fotos' => $ticket->damagePhotos, 'max' => 4])
+            </div>
+        @elseif ($trabajo->grupo !== \App\Support\TrabajoContratista::HISTORIAL)
+            <div class="ct-sin-fotos"><i class="fas fa-camera"></i> Sin fotos del daño todavía</div>
+        @endif
+
         @if ($ticket->description)
             <details class="ct-desc">
                 <summary>Descripción del arrendatario</summary>

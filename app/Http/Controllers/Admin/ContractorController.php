@@ -86,7 +86,7 @@ class ContractorController extends Controller
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'reassigned'))
             ->with([
                 'ticket.tenant', 'ticket.condominio', 'ticket.apartment.condominio',
-                'ticket.quotes', 'ticket.schedules.reports', 'ticket.assignments',
+                'ticket.quotes', 'ticket.schedules.reports', 'ticket.assignments', 'ticket.damagePhotos',
             ])
             ->orderByDesc('assigned_at')
             ->orderByDesc('id')
@@ -183,7 +183,7 @@ class ContractorController extends Controller
         }
         $this->asegurarQueLlegoLaVisita($ticket, $esTrabajo ? 'work' : 'diagnostic');
 
-        $ticket->load(['tenant', 'condominio', 'apartment.condominio', 'quotes', 'schedules.reports', 'assignments']);
+        $ticket->load(['tenant', 'condominio', 'apartment.condominio', 'quotes', 'schedules.reports', 'assignments', 'damagePhotos']);
         $asignacion = $ticket->assignments->sortByDesc('id')->first() ?? new \App\Models\TicketAssignment();
         $asignacion->setRelation('ticket', $ticket);
 

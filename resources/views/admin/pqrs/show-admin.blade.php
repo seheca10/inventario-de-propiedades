@@ -491,6 +491,9 @@
         </div>
     </div>
 
+    {{-- ── FOTOS Y EVIDENCIAS ─────────────────────────────────────── --}}
+    @include('partials.pqrs.fotos.panel-operador', ['ticket' => $ticket])
+
     {{-- ── RESUMEN DE CIERRE (solo si está cerrado) ───────────────── --}}
     @if($ticket->status === 'closed' && ($ticket->rating || $ticket->closure))
     <div class="card shadow-sm" style="border-radius:12px; border:1px solid #e2e8f0; overflow:hidden; margin-bottom:1.25rem;">

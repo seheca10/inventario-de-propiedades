@@ -145,6 +145,43 @@
                         @error('description') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
 
+                    {{-- Fotos del daño (opcional): ayudan al técnico a llegar preparado --}}
+                    <div x-data="{ preparando: false }">
+                        <p class="{{ $labelClass }}">Fotos del daño <span class="normal-case font-normal text-gray-400">(opcional, hasta {{ \App\Http\Livewire\Pqrs\CreateForm::MAX_FOTOS }})</span></p>
+
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($fotos as $i => $foto)
+                                <div class="relative h-20 w-20 rounded-xl overflow-hidden border border-gray-200 bg-gray-50" wire:key="foto-{{ $i }}">
+                                    <img src="{{ $foto->temporaryUrl() }}" alt="Foto {{ $i + 1 }}" class="h-full w-full object-cover">
+                                    <button type="button" wire:click="quitarFoto({{ $i }})" title="Quitar"
+                                            class="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/60 text-white text-xs leading-6 text-center cursor-pointer">&times;</button>
+                                </div>
+                            @endforeach
+
+                            @if (count($fotos) < \App\Http\Livewire\Pqrs\CreateForm::MAX_FOTOS)
+                                <label class="h-20 w-20 flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-500 hover:text-blue-600 cursor-pointer transition-colors text-[11px] font-semibold">
+                                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                    <span x-show="!preparando">Agregar</span>
+                                    <span x-show="preparando" x-cloak>Subiendo…</span>
+                                    <input type="file" accept="image/*" multiple class="hidden"
+                                           x-on:change="
+                                               const elegidas = $event.target.files;
+                                               if (!elegidas.length) return;
+                                               preparando = true;
+                                               window.comprimirFotos(elegidas).then(fotos => {
+                                                   $wire.uploadMultiple('nuevasFotos', fotos, () => { preparando = false }, () => { preparando = false; alert('No se pudo subir la foto. Intenta con otra.') });
+                                               });
+                                               $event.target.value = '';
+                                           ">
+                                </label>
+                            @endif
+                        </div>
+                        <p class="mt-2 text-xs text-gray-400">Así el técnico ve el daño antes de la visita. También podrás agregarlas después desde tu enlace de seguimiento.</p>
+                        @error('nuevasFotos.*') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                        @error('fotos') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                        @error('fotos.*') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                    </div>
+
                     <div>
                         <label class="flex items-start gap-3 cursor-pointer select-none">
                             <input type="checkbox" wire:model="accepted_terms" class="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">

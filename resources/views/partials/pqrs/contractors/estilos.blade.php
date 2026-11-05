@@ -72,6 +72,7 @@
     .ct-btn-wa:hover { background: #1EBE5B; }
     .light-mode .btn-outline-light, body:not(.dark-mode) .btn-outline-light { color: var(--ct-texto); border-color: var(--ct-borde); }
 
+    .ct-sin-fotos { font-size: .8rem; color: var(--ct-suave); }
     .ct-desc { font-size: .85rem; }
     .ct-desc summary { cursor: pointer; color: var(--ct-suave); }
     .ct-desc p { margin: 6px 0 0; white-space: pre-line; }

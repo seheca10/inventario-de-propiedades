@@ -55,11 +55,14 @@ class PqrsService
      *
      * @param  array{reporter_name:string, reporter_document:string, reporter_email:?string,
      *               reporter_phone:string, category:string, issue_type:string, description?:string,
-     *               condominio_id?:int, reported_block?:string, reported_unit?:string}  $data
+     *               condominio_id?:int, reported_block?:string, reported_unit?:string,
+     *               fotos?:array<int, UploadedFile>}  $data
      */
     public function createFromTenant(array $data): PqrsTicket
     {
-        $ticket = DB::transaction(function () use ($data) {
+        $fotos = $data['fotos'] ?? [];
+
+        $ticket = DB::transaction(function () use ($data, $fotos) {
             [$apartment, $tenant] = $this->identifyReporter($data);
 
             $ticket = PqrsTicket::create([
@@ -85,6 +88,8 @@ class PqrsService
                 (bool) $tenant => 'Radicado por el arrendatario registrado (pendiente asignar apartamento).',
                 default => 'Radicado por una persona no registrada (pendiente verificar identidad y apartamento).',
             });
+
+            $this->storeAttachments($ticket, array_slice($fotos, 0, TicketAttachment::MAX_REPORT_PHOTOS), $data['reporter_name'] . ' (arrendatario)', TicketAttachment::STAGE_REPORT);
 
             return $ticket;
         });
@@ -279,7 +284,53 @@ class PqrsService
                 'signed_by' => $this->storeSignature($signatureBase64, $schedule->id),
             ]);
 
-            $this->storeAttachments($ticket, $media, $user);
+            $this->storeAttachments($ticket, $media, $user->name, $type === 'work' ? TicketAttachment::STAGE_WORK : TicketAttachment::STAGE_DIAGNOSTIC);
+        });
+    }
+
+    /**
+     * Fotos del daño agregadas después de radicar: por el arrendatario desde su
+     * enlace de seguimiento, o por el operador (p. ej. las que llegaron por WhatsApp).
+     * Sirven para que el técnico sepa qué va a encontrar antes de la visita.
+     *
+     * @param  array<int, UploadedFile>  $fotos
+     */
+    public function addDamagePhotos(PqrsTicket $ticket, array $fotos, ?User $user = null): int
+    {
+        if (in_array($ticket->status, [PqrsWorkflow::FINISHED, PqrsWorkflow::CLOSED, PqrsWorkflow::CANCELLED], true)) {
+            throw new InvalidPqrsTransition('Esta solicitud ya terminó; no se pueden agregar fotos.');
+        }
+
+        return DB::transaction(function () use ($ticket, $fotos, $user) {
+            // Bloquea el ticket para que dos envíos simultáneos no pasen el límite.
+            PqrsTicket::whereKey($ticket->id)->lockForUpdate()->first();
+
+            $actuales = $ticket->attachments()->where('stage', TicketAttachment::STAGE_REPORT)->count();
+            $disponibles = TicketAttachment::MAX_REPORT_PHOTOS - $actuales;
+
+            if ($disponibles <= 0 || count($fotos) > $disponibles) {
+                throw new InvalidPqrsTransition($disponibles <= 0
+                    ? 'Esta solicitud ya tiene el máximo de ' . TicketAttachment::MAX_REPORT_PHOTOS . ' fotos.'
+                    : "Solo puedes agregar {$disponibles} foto(s) más.");
+            }
+
+            $autor = $user ? $user->name . ' (operador)' : $ticket->contact_name . ' (arrendatario)';
+            $this->storeAttachments($ticket, $fotos, $autor, TicketAttachment::STAGE_REPORT);
+
+            PqrstLog::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user?->id,
+                'event_type' => 'photos_added',
+                'description' => sprintf('%s agregó %d foto(s) del daño.', $user ? 'El operador' : 'El arrendatario', count($fotos)),
+                'old_values' => [],
+                'new_values' => ['photos' => count($fotos)],
+                'metadata' => [],
+                'source' => $user ? PqrsWorkflow::ACTOR_OPERATOR : PqrsWorkflow::ACTOR_TENANT,
+                'ip_address' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            return count($fotos);
         });
     }
 
@@ -468,15 +519,18 @@ class PqrsService
     /**
      * @param  array<int, UploadedFile>  $files
      */
-    private function storeAttachments(PqrsTicket $ticket, array $files, User $user): void
+    private function storeAttachments(PqrsTicket $ticket, array $files, string $uploadedBy, string $stage): void
     {
+        $carpeta = $stage === TicketAttachment::STAGE_REPORT ? 'damage' : 'evidence';
+
         foreach ($files as $file) {
             TicketAttachment::create([
                 'pqrs_ticket_id' => $ticket->id,
-                'original_name' => $file->getClientOriginalName(),
-                'file_path' => $file->store("tickets/{$ticket->id}/evidence", 'public'),
+                'original_name' => mb_substr($file->getClientOriginalName(), 0, 190),
+                'file_path' => $file->store("tickets/{$ticket->id}/{$carpeta}", 'public'),
                 'file_type' => $file->getMimeType(),
-                'uploaded_by' => $user->name,
+                'stage' => $stage,
+                'uploaded_by' => mb_substr($uploadedBy, 0, 190),
             ]);
         }
     }

@@ -61,6 +61,8 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::get('pqrs/seguimiento/{token}', [PqrsPublicController::class, 'show'])->name('pqrs.public.show');
     Route::get('pqrs/seguimiento/{token}/agenda', [PqrsPublicController::class, 'schedule'])->name('pqrs.public.schedule');
     Route::post('pqrs/seguimiento/{token}/agenda', [PqrsPublicController::class, 'confirmSchedule'])->name('pqrs.public.schedule.confirm');
+    // Fotos del daño después de radicar (máx. 10 envíos por hora por IP).
+    Route::post('pqrs/seguimiento/{token}/fotos', [PqrsPublicController::class, 'addPhotos'])->name('pqrs.public.photos')->middleware('throttle:pqrs-fotos');
 
     // Propietario: revisión de la cotización
     Route::get('pqrs/cotizacion/{quoteToken}', [PqrsPublicController::class, 'quote'])->name('pqrs.public.quote');
@@ -127,6 +129,8 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
         Route::post('pqrs/requote/{ticket}', [PqrsController::class, 'requestRequote'])->name('pqrs.requote');
         Route::post('pqrs/ticket/close/{ticket}', [PqrsController::class, 'closeTicket'])->name('pqrs.close');
         Route::post('pqrs/ticket/cancel/{ticket}', [PqrsController::class, 'cancelTicket'])->name('pqrs.cancel');
+        // Fotos del daño que el arrendatario envió por otro medio (p. ej. WhatsApp).
+        Route::post('pqrs/ticket/photos/{ticket}', [PqrsController::class, 'addPhotos'])->name('pqrs.photos');
     });
 
     // =====================================================================

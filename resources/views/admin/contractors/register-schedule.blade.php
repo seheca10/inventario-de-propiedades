@@ -42,6 +42,12 @@
             @if ($ticket->description)
                 <details class="ct-desc mt-2"><summary>Descripción del arrendatario</summary><p>{{ $ticket->description }}</p></details>
             @endif
+            @if ($ticket->damagePhotos->isNotEmpty())
+                <div class="mt-3">
+                    <div class="ct-label mb-1">Fotos del daño ({{ $ticket->damagePhotos->count() }})</div>
+                    @include('partials.pqrs.fotos.galeria', ['fotos' => $ticket->damagePhotos])
+                </div>
+            @endif
             @if ($esTrabajo && ($diagnostico = $trabajo->diagnostico()))
                 <details class="ct-desc mt-2"><summary>Tu diagnóstico</summary><p>{{ $diagnostico }}</p></details>
             @endif

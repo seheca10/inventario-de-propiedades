@@ -7,6 +7,7 @@ use App\Services\PqrsService;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Radicación pública de PQRS por parte del arrendatario, con la menor fricción:
@@ -26,6 +27,10 @@ use Livewire\Component;
  */
 class CreateForm extends Component
 {
+    use WithFileUploads;
+
+    /** Fotos del daño al radicar (opcionales; luego puede agregar más desde su enlace). */
+    public const MAX_FOTOS = 5;
     public const PASO_CEDULA = 'cedula';
     public const PASO_SOLICITUD = 'solicitud';
 
@@ -53,12 +58,23 @@ class CreateForm extends Component
     public $description = '';
     public $accepted_terms = false;
 
+    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
+    public $fotos = [];
+    /** Tanda recién elegida; se valida y se suma a $fotos. */
+    public $nuevasFotos = [];
+
     // Resultado (pantalla de confirmación)
     public $createdTicketNumber = null;
     public $trackingUrl = null;
     public $whatsAppUrl = null;
 
+    private const REGLA_FOTO = 'image|mimes:jpg,jpeg,png,webp|max:8192';
+
     protected $messages = [
+        'nuevasFotos.*.image' => 'Solo se aceptan fotos (JPG, PNG o WEBP).',
+        'nuevasFotos.*.mimes' => 'Solo se aceptan fotos (JPG, PNG o WEBP).',
+        'nuevasFotos.*.max' => 'Cada foto puede pesar máximo 8 MB.',
+        'fotos.max' => 'Puedes adjuntar hasta ' . self::MAX_FOTOS . ' fotos.',
         'required' => 'Este campo es obligatorio.',
         'email' => 'Ingresa un correo válido.',
         'reporter_document.regex' => 'Escribe solo los números de tu cédula.',
@@ -92,6 +108,20 @@ class CreateForm extends Component
     {
         $this->reset();
         $this->resetErrorBag();
+    }
+
+    public function updatedNuevasFotos(): void
+    {
+        $this->validate(['nuevasFotos.*' => self::REGLA_FOTO]);
+
+        $this->fotos = array_slice(array_merge($this->fotos, $this->nuevasFotos), 0, self::MAX_FOTOS);
+        $this->nuevasFotos = [];
+    }
+
+    public function quitarFoto(int $indice): void
+    {
+        unset($this->fotos[$indice]);
+        $this->fotos = array_values($this->fotos);
     }
 
     public function updatedCategory(): void
@@ -139,6 +169,7 @@ class CreateForm extends Component
             'category' => $data['category'],
             'issue_type' => $data['issue_type'],
             'description' => $data['description'] ?? null,
+            'fotos' => $this->fotos,
         ]);
 
         $this->createdTicketNumber = $ticket->ticket_number;
@@ -153,6 +184,8 @@ class CreateForm extends Component
             'issue_type' => 'required|string|max:100',
             'description' => 'nullable|string|max:2000',
             'accepted_terms' => 'accepted',
+            'fotos' => 'array|max:' . self::MAX_FOTOS,
+            'fotos.*' => self::REGLA_FOTO,
         ];
 
         if (! $tenant) {

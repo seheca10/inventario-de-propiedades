@@ -386,6 +386,45 @@
                         </div>
                     </div>
 
+                    {{-- Fotos del daño --}}
+                    <hr class="my-4">
+                    <div id="fotos">
+                        <h6 class="font-weight-bold text-primary mb-1"><i class="fas fa-camera mr-2"></i>Fotos del daño</h6>
+                        <p class="text-muted small mb-3">Con fotos, el técnico sabe qué va a encontrar y puede llegar con lo necesario.</p>
+
+                        @if (session('success'))
+                            <div class="alert alert-success py-2 small">{{ session('success') }}</div>
+                        @endif
+                        @if (session('error'))
+                            <div class="alert alert-danger py-2 small">{{ session('error') }}</div>
+                        @endif
+                        @if ($errors->any())
+                            <div class="alert alert-danger py-2 small mb-3">{{ $errors->first() }}</div>
+                        @endif
+
+                        @if ($ticket->damagePhotos->isNotEmpty())
+                            <div class="mb-3">@include('partials.pqrs.fotos.galeria', ['fotos' => $ticket->damagePhotos])</div>
+                        @endif
+
+                        @php $disponibles = \App\Models\TicketAttachment::MAX_REPORT_PHOTOS - $ticket->damagePhotos->count(); @endphp
+                        @if ($ticket->accepts_damage_photos && $disponibles > 0)
+                            <form action="{{ route('pqrs.public.photos', $ticket->public_token) }}" method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <label class="btn btn-outline-primary mb-0" style="border-radius:30px;">
+                                    <i class="fas fa-plus mr-1"></i> {{ $ticket->damagePhotos->isEmpty() ? 'Agregar fotos' : 'Agregar más fotos' }}
+                                    <input type="file" name="fotos[]" accept="image/*" multiple hidden data-comprimir="fotos-preview" data-max="{{ $disponibles }}">
+                                </label>
+                                <div id="fotos-preview" class="fotos-preview"></div>
+                                <button type="submit" class="btn btn-primary mt-2" style="border-radius:30px;" disabled>
+                                    <i class="fas fa-upload mr-1"></i> Enviar fotos
+                                </button>
+                                <small class="d-block text-muted mt-1">Puedes subir {{ $disponibles }} foto(s) más.</small>
+                            </form>
+                        @elseif ($ticket->damagePhotos->isEmpty())
+                            <p class="text-muted small mb-0">No se adjuntaron fotos.</p>
+                        @endif
+                    </div>
+
                     {{-- Botón de soporte --}}
                     <div class="mt-5 text-center">
                         <p class="text-muted small mb-3">¿Tienes alguna duda sobre este proceso?</p>
@@ -410,5 +449,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.slim.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+@include('partials.pqrs.fotos.compresor')
 </body>
 </html>

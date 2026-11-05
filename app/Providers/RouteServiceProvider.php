@@ -60,5 +60,12 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
+
+        // Envíos de fotos desde el enlace público. Clave propia: un "throttle:10,60"
+        // compartiría el contador con el throttle general de las páginas públicas,
+        // y abrir la página de seguimiento varias veces bloquearía la subida.
+        RateLimiter::for('pqrs-fotos', function (Request $request) {
+            return Limit::perHour(10)->by('pqrs-fotos|' . $request->ip());
+        });
     }
 }
