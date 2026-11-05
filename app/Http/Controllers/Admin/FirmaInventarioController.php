@@ -6,88 +6,78 @@ use App\Http\Controllers\Controller;
 use App\Models\FirmaInventario;
 use App\Models\Inventario;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 
 class FirmaInventarioController extends Controller
 {
     // ─── Guardar firmas ───────────────────────────────────────────────────────
+    /** Tamaño máximo de una firma dibujada, ya decodificada (bytes). */
+    private const MAX_FIRMA_DIGITAL = 1_500_000;
+
     public function store(Request $request)
     {
+        $request->validate(['inventario_id' => 'required|exists:inventarios,id']);
+        $inventario = Inventario::findOrFail($request->inventario_id);
+        $this->authorize('update', $inventario);
+
         $request->validate([
-            'inventario_id'           => 'required|exists:inventarios,id',
-            'tipo_firma_arrendatario' => 'required|in:digital,imagen',
-            'tipo_firma_arrendador'   => 'required|in:digital,imagen',
+            'tipo_firma_arrendatario'   => 'required|in:digital,imagen',
+            'tipo_firma_arrendador'     => 'required|in:digital,imagen',
+            'firma_arrendatario'        => 'required_if:tipo_firma_arrendatario,digital|nullable|string',
+            'firma_arrendador'          => 'required_if:tipo_firma_arrendador,digital|nullable|string',
+            'imagen_firma_arrendatario' => 'required_if:tipo_firma_arrendatario,imagen|nullable|image|mimes:png,jpg,jpeg|max:2048',
+            'imagen_firma_arrendador'   => 'required_if:tipo_firma_arrendador,imagen|nullable|image|mimes:png,jpg,jpeg|max:2048',
+            'acepta_terminos'           => 'accepted',
+        ], [
+            'firma_arrendatario.required_if'        => 'Falta la firma del arrendatario.',
+            'firma_arrendador.required_if'          => 'Falta la firma del arrendador.',
+            'imagen_firma_arrendatario.required_if' => 'Sube la imagen de la firma del arrendatario.',
+            'imagen_firma_arrendador.required_if'   => 'Sube la imagen de la firma del arrendador.',
+            'acepta_terminos.accepted'              => 'Las partes deben aceptar el contenido del inventario antes de firmar.',
         ]);
 
-        $this->authorize('update', Inventario::findOrFail($request->inventario_id));
+        $firmas = [];
+        foreach (['arrendatario', 'arrendador'] as $parte) {
+            $firmas["firma_{$parte}"] = $this->procesarFirma($request, $parte, $request->input("tipo_firma_{$parte}"));
+        }
 
-        $firmaArrendatario = $this->procesarFirma(
-            $request,
-            'arrendatario',
-            $request->tipo_firma_arrendatario
-        );
+        DB::transaction(function () use ($inventario, $firmas) {
+            FirmaInventario::updateOrCreate(['inventario_id' => $inventario->id], $firmas);
+            $inventario->update(['estado' => 1]);
+        });
 
-        $firmaArrendador = $this->procesarFirma(
-            $request,
-            'arrendador',
-            $request->tipo_firma_arrendador
-        );
-
-        FirmaInventario::updateOrCreate(
-            ['inventario_id' => $request->inventario_id],
-            [
-                'firma_arrendatario'      => $firmaArrendatario,
-                'firma_arrendador'        => $firmaArrendador,
-                'tipo_firma_arrendatario' => $request->tipo_firma_arrendatario,
-                'tipo_firma_arrendador'   => $request->tipo_firma_arrendador,
-            ]
-        );
-
-        Inventario::findOrFail($request->inventario_id)->update(['estado' => 1]);
-
-        return redirect()->route('inventarios.index')
-            ->with('success', 'El inventario ha sido firmado correctamente.');
+        return redirect()->route('view-document', $inventario)
+            ->with('success', 'El inventario quedó firmado. Revisa el documento final o descárgalo en PDF.');
     }
 
     /**
-     * Procesa una firma y devuelve siempre base64 puro (sin prefijo data:image).
-     * — Si es digital: limpia el prefijo data:image/png;base64, del canvas
-     * — Si es imagen:  lee el archivo subido y lo convierte a base64
-     *
-     * @return string|null  Base64 puro listo para usar en <img src="data:...">
+     * Devuelve la firma en base64 puro (sin prefijo data:), lista para el documento.
+     * Rechaza con un error de validación lo que no sea una imagen real: antes se
+     * guardaba cualquier texto y el documento mostraba una imagen rota.
      */
-    private function procesarFirma(Request $request, string $parte, string $tipo): ?string
+    private function procesarFirma(Request $request, string $parte, string $tipo): string
     {
-        if ($tipo === 'digital') {
-            $raw = $request->input("firma_{$parte}");
-
-            if (empty($raw)) {
-                return null;
-            }
-
-            // Quitar el prefijo data:image/png;base64, si viene del canvas
-            $base64 = preg_replace('/^data:image\/\w+;base64,/', '', $raw);
-            $base64 = str_replace(' ', '+', $base64);
-
-            // Validar que sea base64 válido
-            if (base64_decode($base64, true) === false) {
-                return null;
-            }
-
-            return $base64; // guardamos base64 puro en BD
+        if ($tipo === 'imagen') {
+            return base64_encode(file_get_contents($request->file("imagen_firma_{$parte}")->getRealPath()));
         }
 
-        // Tipo imagen: convertir a base64 para consistencia
-        $fileKey = "imagen_firma_{$parte}";
-        if ($request->hasFile($fileKey)) {
-            $file     = $request->file($fileKey);
-            $contents = file_get_contents($file->getRealPath());
-            return base64_encode($contents);
+        $base64 = str_replace(' ', '+', preg_replace('#^data:image/[\w.+-]+;base64,#', '', (string) $request->input("firma_{$parte}")));
+        $binario = base64_decode($base64, true);
+
+        $esPng = $binario !== false
+            && strlen($binario) <= self::MAX_FIRMA_DIGITAL
+            && (new \finfo(FILEINFO_MIME_TYPE))->buffer($binario) === 'image/png'
+            && @getimagesizefromstring($binario) !== false;
+
+        if (! $esPng) {
+            throw ValidationException::withMessages([
+                "firma_{$parte}" => "La firma del {$parte} no es válida. Bórrala y vuelve a firmar.",
+            ]);
         }
 
-        return null;
+        return base64_encode($binario);
     }
 
     // ─── Vistas ───────────────────────────────────────────────────────────────
@@ -95,7 +85,7 @@ class FirmaInventarioController extends Controller
     {
         $this->authorize('update', $inventario);
 
-        return view('inventarios.sign-document', compact('inventario'));
+        return view('inventarios.sign-document', ['inventario' => $inventario->load('firma')]);
     }
 
     public function viewSignedDocument(Inventario $inventario)
@@ -106,14 +96,27 @@ class FirmaInventarioController extends Controller
     // ─── Exportar PDF ─────────────────────────────────────────────────────────
     public function exportToPdf(Inventario $inventario)
     {
-        // paraPdf: las fotos se incrustan desde disco (ver App\Support\DocumentoInventario).
+        // paraPdf: logo, fotos y firmas se incrustan desde disco (ver App\Support\DocumentoInventario).
         $pdf = Pdf::loadView('inventarios.download-file', ['inventario' => $this->conRelaciones($inventario), 'paraPdf' => true])
             ->setPaper('a4', 'portrait');
 
+        // Numeración "Página X de Y" en cada hoja (requiere renderizar primero).
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $canvas->page_text(
+            $canvas->get_width() - 105,
+            $canvas->get_height() - 28,
+            'Página {PAGE_NUM} de {PAGE_COUNT}',
+            $dompdf->getFontMetrics()->getFont('Helvetica'),
+            7.5,
+            [0.54, 0.56, 0.61]
+        );
+
         $filename = sprintf(
-            '%s-%s-inventario.pdf',
-            str_replace(' ', '-', strtolower($inventario->arrendatario)),
-            Carbon::today()->format('Y-m-d')
+            '%s-%s.pdf',
+            \App\Support\DocumentoInventario::codigo($inventario),
+            \Illuminate\Support\Str::slug($inventario->arrendatario ?: 'inventario')
         );
 
         return $pdf->download($filename);
