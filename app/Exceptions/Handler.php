@@ -2,7 +2,9 @@
 
 namespace App\Exceptions;
 
+use App\Support\Registro;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -34,8 +36,14 @@ class Handler extends ExceptionHandler
      */
     public function register()
     {
-        $this->reportable(function (Throwable $e) {
-            //
+        // Las excepciones reportadas llegan al registro del sistema por el canal de
+        // log "base_de_datos" (config/logging.php). Los 403 no se reportan como
+        // error, pero se dejan como acceso denegado: muestran quién intenta entrar
+        // a pantallas que no le corresponden.
+        $this->renderable(function (AccessDeniedHttpException $e, $request) {
+            Registro::acceso('acceso.denegado', 'Acceso denegado a ' . $request->method() . ' /' . ltrim($request->path(), '/'), null, 'warning');
+
+            return null; // respuesta 403 normal
         });
 
         // Paso PQRS fuera de orden (doble clic, pestaña desactualizada, enlace viejo):

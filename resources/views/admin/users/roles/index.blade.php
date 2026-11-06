@@ -37,7 +37,7 @@
             @foreach ($roles as $role)
                 @php
                     $nombresRol = $role->permissions->pluck('name')->all();
-                    $esAdmin = $role->name === \App\Support\CatalogoPermisos::ADMIN;
+                    $esAdmin = $role->name === \App\Support\CatalogoPermisos::SUPER_ADMIN;
                     $esSistema = in_array($role->name, \App\Support\CatalogoPermisos::ROLES_SISTEMA, true);
                     $porcentaje = $totalPermisos ? round(count($nombresRol) * 100 / $totalPermisos) : 0;
                 @endphp
@@ -45,7 +45,7 @@
                     <div class="rl-card-top">
                         <div class="rl-nombre">{{ $role->name }}</div>
                         @if ($esAdmin)
-                            <span class="rl-tag rl-tag-admin" title="Siempre tiene todos los permisos de administración">Acceso total</span>
+                            <span class="rl-tag rl-tag-admin" title="Acceso total a todo, incluido el registro del sistema. No se edita.">Acceso total</span>
                         @elseif ($esSistema)
                             <span class="rl-tag" title="El sistema usa este rol por nombre: no se puede renombrar ni eliminar">Sistema</span>
                         @endif

@@ -34,13 +34,23 @@ class RoleManagementTest extends TestCase
         return $user;
     }
 
-    public function test_seeder_creates_every_catalog_permission_and_admin_gets_its_own(): void
+    public function test_seeder_creates_every_catalog_permission_and_super_admin_gets_all(): void
     {
         $this->assertEqualsCanonicalizing(CatalogoPermisos::nombres(), Permission::pluck('name')->all());
         $this->assertEqualsCanonicalizing(
-            CatalogoPermisos::permisosAdministrador(),
-            Role::findByName(RoleSeeder::ADMIN)->permissions->pluck('name')->all()
+            CatalogoPermisos::permisosSuperAdministrador(),
+            Role::findByName(RoleSeeder::SUPER_ADMIN)->permissions->pluck('name')->all()
         );
+        $this->assertNotContains('contractor.admin', Role::findByName(RoleSeeder::ADMIN)->permissions->pluck('name'));
+    }
+
+    public function test_reseeding_keeps_permissions_removed_from_the_admin_role(): void
+    {
+        Role::findByName(RoleSeeder::ADMIN)->revokePermissionTo('templates.delete');
+
+        $this->seed(RoleSeeder::class);
+
+        $this->assertFalse(Role::findByName(RoleSeeder::ADMIN)->fresh()->hasPermissionTo('templates.delete'));
     }
 
     public function test_reseeding_keeps_assignments_made_from_the_screen(): void
@@ -118,14 +128,47 @@ class RoleManagementTest extends TestCase
         $this->actingAs($this->usuario(RoleSeeder::AGENT))->get(route('inventory-templates.create'))->assertForbidden();
     }
 
-    public function test_admin_role_cannot_be_stripped(): void
+    public function test_super_admin_role_cannot_be_edited(): void
+    {
+        $super = Role::findByName(RoleSeeder::SUPER_ADMIN);
+
+        $this->actingAs($this->usuario(RoleSeeder::SUPER_ADMIN))->put(route('roles.update', $super), ['permisos' => []])
+            ->assertSessionHas('warning');
+
+        $this->assertCount(count(CatalogoPermisos::permisosSuperAdministrador()), $super->fresh()->permissions);
+    }
+
+    public function test_admin_role_is_editable_by_super_admin(): void
     {
         $admin = Role::findByName(RoleSeeder::ADMIN);
 
-        $this->actingAs($this->admin)->put(route('roles.update', $admin), ['permisos' => []])
-            ->assertSessionHas('warning');
+        $this->actingAs($this->usuario(RoleSeeder::SUPER_ADMIN))->put(route('roles.update', $admin), [
+            'permisos' => ['panel.admin', 'roles.table', 'roles.edit'],
+        ])->assertRedirect(route('roles.index'));
 
-        $this->assertCount(count(CatalogoPermisos::permisosAdministrador()), $admin->fresh()->permissions);
+        $this->assertEqualsCanonicalizing(['panel.admin', 'roles.table', 'roles.edit'], $admin->fresh()->permissions->pluck('name')->all());
+        $this->actingAs($this->admin)->get('/usuarios')->assertForbidden();
+    }
+
+    public function test_admin_cannot_lock_themselves_out_of_roles(): void
+    {
+        $admin = Role::findByName(RoleSeeder::ADMIN);
+
+        $this->actingAs($this->admin)->put(route('roles.update', $admin), ['permisos' => ['panel.admin']])
+            ->assertSessionHasErrors('permisos');
+
+        $this->assertTrue($admin->fresh()->hasPermissionTo('roles.edit'));
+    }
+
+    public function test_role_changes_are_logged(): void
+    {
+        $agente = Role::findByName(RoleSeeder::AGENT);
+
+        $this->actingAs($this->admin)->put(route('roles.update', $agente), ['permisos' => ['inventories.list']]);
+
+        $registro = \App\Models\RegistroSistema::where('evento', 'rol.actualizado')->firstOrFail();
+        $this->assertSame($this->admin->id, $registro->user_id);
+        $this->assertContains('templates.create', $registro->propiedades['permisos_quitados']);
     }
 
     public function test_delete_rules(): void
@@ -140,8 +183,10 @@ class RoleManagementTest extends TestCase
         $this->actingAs($this->admin)->delete(route('roles.destroy', $enUso))->assertSessionHas('danger');
         $this->assertDatabaseHas('roles', ['name' => 'En uso']);
 
-        $this->actingAs($this->admin)->delete(route('roles.destroy', Role::findByName(RoleSeeder::CONTRACTOR)))->assertSessionHas('danger');
-        $this->assertDatabaseHas('roles', ['name' => RoleSeeder::CONTRACTOR]);
+        foreach ([RoleSeeder::CONTRACTOR, RoleSeeder::SUPER_ADMIN] as $sistema) {
+            $this->actingAs($this->admin)->delete(route('roles.destroy', Role::findByName($sistema)))->assertSessionHas('danger');
+            $this->assertDatabaseHas('roles', ['name' => $sistema]);
+        }
     }
 
     public function test_non_admins_cannot_manage_roles(): void

@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use App\Support\CatalogoPermisos;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, Notifiable, HasRoles, Concerns\RegistraActividad;
 
     /**
      * The attributes that are mass assignable.
@@ -72,6 +74,35 @@ class User extends Authenticatable
     public function contractor()
     {
         return $this->hasOne(Contractor::class, 'user_id');
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(CatalogoPermisos::SUPER_ADMIN);
+    }
+
+    /**
+     * Si este usuario puede editar al otro: a un Super Administrador solo lo
+     * toca otro Super Administrador (si no, un Administrador podría cambiarle
+     * la contraseña y quedarse con su acceso).
+     */
+    public function puedeGestionarA(User $otro): bool
+    {
+        return $this->isSuperAdmin() || ! $otro->isSuperAdmin();
+    }
+
+    /**
+     * Roles que este usuario puede asignar a otros (el Super Administrador solo
+     * lo asigna otro Super Administrador).
+     *
+     * @return \Illuminate\Support\Collection<int, Role>
+     */
+    public function rolesAsignables()
+    {
+        return Role::where('guard_name', 'web')
+            ->when(! $this->isSuperAdmin(), fn ($q) => $q->where('name', '!=', CatalogoPermisos::SUPER_ADMIN))
+            ->orderBy('name')
+            ->get();
     }
 
     /**

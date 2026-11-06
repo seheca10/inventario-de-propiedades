@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Tenant extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $fillable = [
         'name',

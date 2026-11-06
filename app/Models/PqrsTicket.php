@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class PqrsTicket extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $table = 'pqrs_tickets';
 

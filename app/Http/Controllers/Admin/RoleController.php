@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\CatalogoPermisos;
+use App\Support\Registro;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -15,14 +17,18 @@ use Spatie\Permission\PermissionRegistrar;
  * (App\Support\CatalogoPermisos) y no se crean desde aquí.
  *
  * Reglas:
- * - Los roles del sistema (Administrador, Agente, Asistente, Contratista) no se
- *   renombran ni se eliminan: el código los usa por nombre.
- * - El Administrador siempre tiene todos sus permisos y no se edita (evita quedarse sin
- *   nadie que pueda administrar roles).
+ * - Los roles del sistema (Super Administrador, Administrador, Agente,
+ *   Asistente, Contratista) no se renombran ni se eliminan: el código los usa
+ *   por nombre. Sus permisos sí se editan…
+ * - …salvo el Super Administrador: acceso total, no se edita.
+ * - Nadie se quita a sí mismo (vía su rol) el acceso a ver y editar roles.
  * - Un rol con usuarios no se elimina (quedarían sin acceso).
  */
 class RoleController extends Controller
 {
+    /** Sin estos, quien edita su propio rol no podría deshacer el cambio. */
+    private const ACCESO_ROLES = ['roles.table', 'roles.edit'];
+
     public function index()
     {
         $roles = Role::with('permissions')->withCount('users')->orderBy('name')->get();
@@ -52,6 +58,8 @@ class RoleController extends Controller
         $role->syncPermissions($data['permisos'] ?? []);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
+        Registro::actividad('rol.creado', "Creó el rol «{$role->name}»", $role, ['permisos' => $data['permisos'] ?? []]);
+
         return redirect()->route('roles.index')->with('success', "El rol «{$role->name}» fue creado.");
     }
 
@@ -68,9 +76,9 @@ class RoleController extends Controller
 
     public function edit(Role $role)
     {
-        if ($role->name === CatalogoPermisos::ADMIN) {
-            return redirect()->route('roles.show', $role)
-                ->with('warning', 'El rol Administrador siempre tiene todos los permisos y no se puede modificar.');
+        if ($this->esSuperAdmin($role)) {
+            return redirect()->route('roles.index')
+                ->with('warning', 'El Super Administrador tiene acceso total y no se puede modificar.');
         }
 
         return view('admin.users.roles.form', [
@@ -82,18 +90,35 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role)
     {
-        if ($role->name === CatalogoPermisos::ADMIN) {
+        if ($this->esSuperAdmin($role)) {
             return redirect()->route('roles.index')
-                ->with('warning', 'El rol Administrador siempre tiene todos los permisos y no se puede modificar.');
+                ->with('warning', 'El Super Administrador tiene acceso total y no se puede modificar.');
         }
 
         $data = $this->validar($request, $role);
+        $nuevos = $data['permisos'] ?? [];
+
+        if (! $request->user()->isSuperAdmin() && $request->user()->hasRole($role->name)
+            && array_diff(self::ACCESO_ROLES, $nuevos) !== []) {
+            throw ValidationException::withMessages([
+                'permisos' => 'No puedes quitarle a tu propio rol "Ver roles" ni "Editar roles": perderías el acceso a esta pantalla.',
+            ]);
+        }
+
+        $nombreAntes = $role->name;
+        $antes = $role->permissions->pluck('name')->all();
 
         if (! $this->esSistema($role)) {
             $role->update(['name' => $data['name']]);
         }
-        $role->syncPermissions($data['permisos'] ?? []);
+        $role->syncPermissions($nuevos);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Registro::actividad('rol.actualizado', "Actualizó el rol «{$role->name}»", $role, array_filter([
+            'nombre' => $nombreAntes !== $role->name ? ['antes' => $nombreAntes, 'despues' => $role->name] : null,
+            'permisos_agregados' => array_values(array_diff($nuevos, $antes)),
+            'permisos_quitados' => array_values(array_diff($antes, $nuevos)),
+        ]), 'notice');
 
         return redirect()->route('roles.index')->with('success', "El rol «{$role->name}» fue actualizado.");
     }
@@ -112,8 +137,11 @@ class RoleController extends Controller
         }
 
         $nombre = $role->name;
+        $permisos = $role->permissions->pluck('name')->all();
         $role->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Registro::actividad('rol.eliminado', "Eliminó el rol «{$nombre}»", null, ['permisos' => $permisos], 'notice');
 
         return redirect()->route('roles.index')->with('success', "El rol «{$nombre}» fue eliminado.");
     }
@@ -146,5 +174,10 @@ class RoleController extends Controller
     private function esSistema(Role $role): bool
     {
         return in_array($role->name, CatalogoPermisos::ROLES_SISTEMA, true);
+    }
+
+    private function esSuperAdmin(Role $role): bool
+    {
+        return $role->name === CatalogoPermisos::SUPER_ADMIN;
     }
 }

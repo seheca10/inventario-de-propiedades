@@ -8,6 +8,20 @@
 
 @section('content')
 
+    {{-- Solo Super Administrador: errores del sistema en las últimas 24 horas. --}}
+    @can(\App\Support\CatalogoPermisos::VER_REGISTROS)
+        @php
+            $erroresRecientes = \App\Models\RegistroSistema::where('tipo', \App\Models\RegistroSistema::TIPO_ERROR)
+                ->where('created_at', '>=', now()->subDay())->count();
+        @endphp
+        @if ($erroresRecientes > 0)
+            <div class="alert alert-danger d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px; border: 0; border-radius: 10px">
+                <span><i class="fas fa-bug mr-2"></i><strong>{{ $erroresRecientes }}</strong> {{ $erroresRecientes === 1 ? 'error registrado' : 'errores registrados' }} en las últimas 24 horas.</span>
+                <a href="{{ route('registro-sistema.index', ['tipo' => 'error', 'desde' => now()->subDay()->toDateString()]) }}" class="btn btn-sm btn-light">Ver registro</a>
+            </div>
+        @endif
+    @endcan
+
     <div class="row">
         <div class="col-md-6">
             <div class="card">

@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class TicketQuote extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $fillable = [
         'ticket_id',

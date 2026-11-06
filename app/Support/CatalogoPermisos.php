@@ -17,16 +17,34 @@ use Illuminate\Support\Collection;
  */
 final class CatalogoPermisos
 {
+    /**
+     * Acceso total (Gate::before en AuthServiceProvider): pasa cualquier permiso
+     * o habilidad, incluso las que ningún otro rol puede tener (system.logs).
+     * No se edita, no se elimina y solo otro Super Administrador lo asigna.
+     */
+    public const SUPER_ADMIN = 'Super Administrador';
     public const ADMIN = 'Administrador';
     public const AGENT = 'Agente Inmobiliario';
     public const ASSISTANT = 'Asistente administrativa';
     public const CONTRACTOR = 'Contratista';
 
     /**
+     * Habilidad (Gate, no permiso de Spatie) del registro del sistema. Nadie la
+     * tiene salvo el Super Administrador; no aparece en el formulario de roles.
+     */
+    public const VER_REGISTROS = 'system.logs';
+
+    /**
      * Roles que el código usa por nombre (assignRole('Contratista'), seeders,
      * login): no se pueden renombrar ni eliminar desde la pantalla.
      */
-    public const ROLES_SISTEMA = [self::ADMIN, self::AGENT, self::ASSISTANT, self::CONTRACTOR];
+    public const ROLES_SISTEMA = [self::SUPER_ADMIN, self::ADMIN, self::AGENT, self::ASSISTANT, self::CONTRACTOR];
+
+    /**
+     * Permisos que ni el Super Administrador recibe: son de otro tipo de usuario
+     * (el panel del contratista exige tener ficha de contratista).
+     */
+    public const SOLO_SU_ROL = ['contractor.admin'];
 
     /**
      * módulo => [icono, permisos => [nombre => [etiqueta, descripción, roles por defecto]]].
@@ -124,14 +142,16 @@ final class CatalogoPermisos
     }
 
     /**
-     * Lo que el Administrador tiene siempre: todo el catálogo menos los permisos
-     * propios de otro tipo de usuario (el panel del contratista exige ser contratista).
+     * Lo que el Super Administrador tiene asignado siempre: todo el catálogo
+     * menos SOLO_SU_ROL. (Gate::before ya le da acceso; tenerlos asignados hace
+     * que la pantalla lo muestre y que todo permiso configurado tenga algún rol,
+     * que es como RoleSeeder distingue un permiso nuevo de uno ya configurado.)
      *
      * @return array<int, string>
      */
-    public static function permisosAdministrador(): array
+    public static function permisosSuperAdministrador(): array
     {
-        return array_keys(array_filter(self::rolesPorDefecto(), fn ($roles) => in_array(self::ADMIN, $roles, true)));
+        return array_values(array_diff(self::nombres(), self::SOLO_SU_ROL));
     }
 
     public static function etiqueta(string $permiso): string

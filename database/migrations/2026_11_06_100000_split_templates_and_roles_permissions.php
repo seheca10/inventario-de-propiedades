@@ -23,6 +23,12 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Instalación nueva: RoleSeeder crea roles y permisos con sus valores por
+        // defecto (si los creara esta migración, el seeder los daría por configurados).
+        if (! Role::query()->exists()) {
+            return;
+        }
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $rolesConPlantillas = $this->rolesCon('templates.manage');

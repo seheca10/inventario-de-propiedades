@@ -13,14 +13,15 @@ use Spatie\Permission\PermissionRegistrar;
  *
  * Es idempotente y NO pisa lo configurado desde la pantalla de roles: crea los
  * roles y permisos que falten, y a un permiso nuevo le da sus roles por defecto;
- * los permisos que ya existían conservan sus asignaciones. El Administrador
- * siempre queda con todos sus permisos (CatalogoPermisos::permisosAdministrador).
+ * los permisos que ya existían conservan sus asignaciones. El Super
+ * Administrador siempre queda con todo el catálogo (menos SOLO_SU_ROL).
  *
  * Para volver a las asignaciones por defecto (p. ej. el primer despliegue de v2
  * sobre los roles de v1) use RestablecerPermisosSeeder.
  */
 class RoleSeeder extends Seeder
 {
+    public const SUPER_ADMIN = CatalogoPermisos::SUPER_ADMIN;
     public const ADMIN = CatalogoPermisos::ADMIN;
     public const AGENT = CatalogoPermisos::AGENT;
     public const ASSISTANT = CatalogoPermisos::ASSISTANT;
@@ -42,14 +43,14 @@ class RoleSeeder extends Seeder
             $permission = Permission::findOrCreate($permissionName, 'web');
 
             // Sin ningún rol = recién creado (aquí o por una migración en una BD
-            // nueva): nadie lo ha configurado todavía. Uno configurado siempre
-            // tiene al menos al Administrador, que no se puede editar.
+            // nueva): nadie lo ha configurado todavía. Uno ya configurado siempre
+            // tiene al menos al Super Administrador, que no se puede editar.
             if ($this->restablecer || ! $permission->roles()->exists()) {
                 $permission->syncRoles($roleNames);
             }
         }
 
-        Role::findByName(self::ADMIN, 'web')->givePermissionTo(CatalogoPermisos::permisosAdministrador());
+        Role::findByName(self::SUPER_ADMIN, 'web')->givePermissionTo(CatalogoPermisos::permisosSuperAdministrador());
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

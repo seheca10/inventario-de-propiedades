@@ -2,11 +2,13 @@
 
 namespace App\Http\Livewire;
 
-use Livewire\Component;
-use App\Models\User;
 use App\Models\AgenteInmobiliario;
-use Spatie\Permission\Models\Role;
+use App\Models\User;
+use App\Support\CatalogoPermisos;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
+use Spatie\Permission\Models\Role;
 
 class CreateUserForm extends Component
 {
@@ -17,16 +19,26 @@ class CreateUserForm extends Component
     public $telefono;
     public $rol;
 
-    protected $rules = [
-        'name' => 'required',
-        'email' => 'required|email|unique:users,email',
-        'identificacion' => 'required',
-        'telefono' => 'required',
-        'rol' => 'required',
-        'password' => 'required'
+    protected function rules(): array
+    {
+        return [
+            'name' => 'required',
+            'email' => 'required|email|unique:users,email',
+            'identificacion' => 'required',
+            'telefono' => 'required',
+            // Solo roles que quien crea puede asignar (el Super Administrador lo
+            // asigna únicamente otro Super Administrador).
+            'rol' => ['required', Rule::in($this->rolesAsignables()->pluck('id')->map(fn ($id) => (string) $id)->all())],
+            'password' => 'required',
+        ];
+    }
+
+    protected $messages = [
+        'rol.in' => 'No puedes asignar ese rol.',
     ];
 
-    public function resetFields() {
+    public function resetFields()
+    {
         $this->name = '';
         $this->email = '';
         $this->password = '';
@@ -37,11 +49,9 @@ class CreateUserForm extends Component
 
     public function render()
     {
-        $roles = Role::all();
-
-        return view('livewire.create-user-form', compact('roles'));
+        return view('livewire.create-user-form', ['roles' => $this->rolesAsignables()]);
     }
-    
+
     public function generatePassword()
     {
         return $this->password = Str::random(16);
@@ -50,27 +60,34 @@ class CreateUserForm extends Component
     public function submit()
     {
         $this->validate();
-        
+
         $user = User::create([
-            'name' => $this->name,  
-            'email' => $this->email,  
-            'password' => bcrypt($this->password),  // encriptar contraseña con Bcrypt
+            'name' => $this->name,
+            'email' => $this->email,
+            'password' => bcrypt($this->password),
         ]);
 
-        $user->save();
+        $role = Role::findById((int) $this->rol);
+        $user->assignRole($role);
 
-        $user->assignRole($this->rol);
-
-        if($this->rol === "2"){
+        // Antes se comparaba con el id "2", que depende del orden de creación de los roles.
+        if ($role->name === CatalogoPermisos::AGENT) {
             AgenteInmobiliario::create([
                 'user_id' => $user->id,
                 'nombre' => $user->name,
                 'identificacion' => $this->identificacion,
-                'telefono' => $this->telefono
+                'telefono' => $this->telefono,
             ]);
         }
 
         $this->resetFields();
         session()->flash('message', 'Usuario Creado Correctamente.');
+    }
+
+    private function rolesAsignables()
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user->rolesAsignables() : collect();
     }
 }

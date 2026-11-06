@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TicketSchedule extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $fillable = [
         'ticket_id',

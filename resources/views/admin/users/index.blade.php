@@ -59,6 +59,9 @@
                                 <td class="align-middle">
                                     @foreach ($user->getRoleNames() as $role)
                                         @switch($role)
+                                            @case('Super Administrador')
+                                                <span class="badge badge-danger px-2 py-1">Super Administrador</span>
+                                                @break
                                             @case('Administrador')
                                                 <span class="badge badge-success px-2 py-1">Administrador</span>
                                                 @break
@@ -72,7 +75,7 @@
                                                 <span class="badge badge-info px-2 py-1">Contratista</span>
                                                 @break
                                             @default
-                                                <span class="badge badge-secondary px-2 py-1">Otro rol</span>
+                                                <span class="badge badge-secondary px-2 py-1">{{ $role }}</span>
                                                 @break
                                         @endswitch
                                     @endforeach
@@ -81,13 +84,15 @@
                                 {{-- Acciones --}}
                                 <td class="align-middle">
                                     <div class="d-flex justify-content-center align-items-center" style="gap: 0.5rem;">
-                                        {{-- Botón Editar --}}
-                                        <button class="btn btn-sm btn-outline-warning shadow-sm px-3" 
-                                                data-toggle="modal" 
-                                                data-target="#editUser-{{ $user->id }}">
-                                            <i class="fas fa-edit mr-1"></i> Editar
-                                        </button>
-                                        @include('admin.users.edit')
+                                        {{-- Botón Editar (a un Super Administrador solo lo edita otro) --}}
+                                        @if (auth()->user()->puedeGestionarA($user))
+                                            <button class="btn btn-sm btn-outline-warning shadow-sm px-3"
+                                                    data-toggle="modal"
+                                                    data-target="#editUser-{{ $user->id }}">
+                                                <i class="fas fa-edit mr-1"></i> Editar
+                                            </button>
+                                            @include('admin.users.edit')
+                                        @endif
 
                                         {{-- Botón Eliminar --}}
                                         <form action="{{-- {{ route('admin.users.destroy', $user) }} --}}" method="POST" class="m-0">

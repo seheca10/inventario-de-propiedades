@@ -409,7 +409,13 @@ return [
                     'can' => 'roles.table',
                 ],
             ],
-        ]
+        ],
+        [
+            'text' => 'Registro del sistema',
+            'url' => 'registro-sistema',
+            'icon' => 'fas fa-stream',
+            'can' => 'system.logs',
+        ],
     ],
 
     /*

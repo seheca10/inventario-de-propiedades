@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\ObservacionAdicionalController;
 use App\Http\Controllers\Admin\OwnerController;
 use App\Http\Controllers\Admin\PqrsController;
+use App\Http\Controllers\Admin\RegistroSistemaController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UserController;
@@ -161,6 +162,9 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
         'users.list' => ['index', 'show'],
         'users.delete' => ['destroy'],
     ]);
+
+    // Registro del sistema (errores, actividad, accesos): solo Super Administrador.
+    Route::get('registro-sistema', [RegistroSistemaController::class, 'index'])->name('registro-sistema.index')->middleware('can:system.logs');
 
     $permissionResource('roles', RoleController::class, [
         'roles.create' => ['create', 'store'],

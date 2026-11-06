@@ -29,6 +29,7 @@ class LocalDemoSeeder extends Seeder
     public const DEMO_PASSWORD = 'password';
 
     private const USERS = [
+        ['name' => 'Super Administrador Demo', 'email' => 'superadmin@cartagenanorte.test', 'role' => RoleSeeder::SUPER_ADMIN],
         ['name' => 'Administrador Demo', 'email' => 'admin@cartagenanorte.test', 'role' => RoleSeeder::ADMIN],
         ['name' => 'Laura Gómez', 'email' => 'agente1@cartagenanorte.test', 'role' => RoleSeeder::AGENT, 'document' => '1047000001', 'phone' => '3000000101'],
         ['name' => 'Andrés Pérez', 'email' => 'agente2@cartagenanorte.test', 'role' => RoleSeeder::AGENT, 'document' => '1047000002', 'phone' => '3000000102'],

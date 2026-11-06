@@ -15,7 +15,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Borra entradas del registro del sistema más antiguas que config('registros.dias').
+        $schedule->command('model:prune', ['--model' => [\App\Models\RegistroSistema::class]])->daily();
     }
 
     /**

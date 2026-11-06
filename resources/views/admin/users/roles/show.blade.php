@@ -7,7 +7,7 @@
         <div>
             <a href="{{ route('roles.index') }}" class="rl-muted small"><i class="fas fa-arrow-left mr-1"></i> Roles y permisos</a>
             <h1 class="mt-1">{{ $role->name }}
-                @if ($role->name === \App\Support\CatalogoPermisos::ADMIN)
+                @if ($role->name === \App\Support\CatalogoPermisos::SUPER_ADMIN)
                     <span class="rl-tag rl-tag-admin align-middle ml-1">Acceso total</span>
                 @elseif ($esSistema)
                     <span class="rl-tag align-middle ml-1">Sistema</span>
@@ -15,7 +15,7 @@
             </h1>
         </div>
         @can('roles.edit')
-            @unless ($role->name === \App\Support\CatalogoPermisos::ADMIN)
+            @unless ($role->name === \App\Support\CatalogoPermisos::SUPER_ADMIN)
                 <a href="{{ route('roles.edit', $role) }}" class="btn btn-warning" style="border-radius: 9px"><i class="fas fa-pen mr-1"></i> Editar</a>
             @endunless
         @endcan
