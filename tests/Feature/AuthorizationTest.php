@@ -77,6 +77,7 @@ class AuthorizationTest extends TestCase
             'usuarios' => ['/usuarios', ['admin', 'assistant']],
             'crear usuario' => ['/usuarios/create', ['admin', 'assistant']],
             'roles' => ['/roles', ['admin']],
+            'nuevo rol' => ['/roles/create', ['admin']],
         ];
     }
 

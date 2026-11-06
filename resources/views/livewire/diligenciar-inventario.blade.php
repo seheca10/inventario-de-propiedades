@@ -138,7 +138,7 @@
                     <div class="ui-empty-icon"><i class="fas fa-folder-plus"></i></div>
                     <h3>No hay plantillas creadas</h3>
                     <p>Necesitas al menos una plantilla de inventario para empezar.</p>
-                    @can('templates.manage')
+                    @can('templates.create')
                         <a href="{{ route('inventory-templates.create') }}" class="ui-btn ui-btn-primary">
                             <i class="fas fa-plus"></i> Crear plantilla
                         </a>

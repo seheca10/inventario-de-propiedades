@@ -29,6 +29,23 @@ class InventoryTemplate extends Model
     }
 
     /**
+     * Inventarios creados con esta plantilla (incluye los eliminados: siguen
+     * apuntando a ella por FK).
+     */
+    public function inventarios()
+    {
+        return $this->hasMany(Inventario::class, 'plantilla_id')->withTrashed();
+    }
+
+    /**
+     * Inventarios que se están diligenciando con esta plantilla (borradores sin terminar).
+     */
+    public function borradoresEnCurso()
+    {
+        return $this->hasMany(InventarioBorrador::class, 'plantilla_id')->whereNull('inventario_id');
+    }
+
+    /**
      * Opcional: Relación con el condominio si es una plantilla específica.
      */
     public function condominio()

@@ -98,12 +98,12 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
         Route::get('download-signed-document/{inventario}', [FirmaInventarioController::class, 'exportToPdf'])->name('download-document');
     });
 
-    // Plantillas de inventario
-    Route::middleware('can:templates.manage')->group(function () {
-        Route::get('inventory-templates', [InventarioController::class, 'manageTemplates'])->name('inventory-templates.index');
-        Route::get('inventory-templates/create', [InventarioController::class, 'createTemplate'])->name('inventory-templates.create');
-        Route::get('inventory-templates/{template}/edit', [InventarioController::class, 'editTemplate'])->name('inventory-templates.edit');
-    });
+    // Plantillas de inventario. El guardado lo hace el componente Livewire
+    // TemplateBuilder, que vuelve a verificar templates.create / templates.edit.
+    Route::get('inventory-templates', [InventarioController::class, 'manageTemplates'])->name('inventory-templates.index')->middleware('can:templates.list');
+    Route::get('inventory-templates/create', [InventarioController::class, 'createTemplate'])->name('inventory-templates.create')->middleware('can:templates.create');
+    Route::get('inventory-templates/{template}/edit', [InventarioController::class, 'editTemplate'])->name('inventory-templates.edit')->middleware('can:templates.edit');
+    Route::delete('inventory-templates/{template}', [InventarioController::class, 'destroyTemplate'])->name('inventory-templates.destroy')->middleware('can:templates.delete');
 
     // =====================================================================
     // Propietarios, arrendatarios y condominios
@@ -163,7 +163,8 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
     ]);
 
     $permissionResource('roles', RoleController::class, [
-        'roles.create' => ['create', 'store', 'edit', 'update'],
+        'roles.create' => ['create', 'store'],
+        'roles.edit' => ['edit', 'update'],
         'roles.table' => ['index'],
         'roles.show' => ['show'],
         'roles.delete' => ['destroy'],

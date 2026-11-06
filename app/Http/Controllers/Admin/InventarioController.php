@@ -38,9 +38,39 @@ class InventarioController extends Controller
 
     public function manageTemplates()
     {
-        $templates = InventoryTemplate::orderBy('created_at', 'desc')->orderBy('id', 'desc')->get();
+        $templates = InventoryTemplate::withCount(['inventarios', 'borradoresEnCurso'])
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
 
         return view('inventarios.plantillas.index', compact('templates'));
+    }
+
+    /**
+     * Eliminar una plantilla. Solo si ningún inventario (terminado, eliminado o
+     * en curso) la usa: los inventarios guardan plantilla_id y retomarlos o
+     * regenerar su documento depende de ella. Es soft delete: deja de aparecer
+     * para inventarios nuevos.
+     */
+    public function destroyTemplate(InventoryTemplate $template)
+    {
+        $inventarios = $template->inventarios()->count();
+        $enCurso = $template->borradoresEnCurso()->count();
+
+        if ($inventarios > 0 || $enCurso > 0) {
+            $motivos = array_filter([
+                $inventarios > 0 ? trans_choice('{1} 1 inventario|[2,*] :count inventarios', $inventarios) : null,
+                $enCurso > 0 ? trans_choice('{1} 1 inventario en curso|[2,*] :count inventarios en curso', $enCurso) : null,
+            ]);
+
+            return redirect()->route('inventory-templates.index')
+                ->with('danger', "No se puede eliminar «{$template->nombre}»: la usan " . implode(' y ', $motivos) . '.');
+        }
+
+        $template->delete();
+
+        return redirect()->route('inventory-templates.index')
+            ->with('success', "La plantilla «{$template->nombre}» fue eliminada.");
     }
 
     public function createTemplate()

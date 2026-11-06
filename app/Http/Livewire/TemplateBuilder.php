@@ -353,6 +353,10 @@ class TemplateBuilder extends Component
 
     public function guardarPlantilla(): void
     {
+        // Además del middleware de la ruta: plantillaId es una propiedad pública
+        // que el cliente podría cambiar, así que se verifica la acción real.
+        abort_unless(auth()->user()?->can($this->plantillaId ? 'templates.edit' : 'templates.create'), 403);
+
         $this->validate();
         
         try {

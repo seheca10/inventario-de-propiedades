@@ -342,7 +342,7 @@ return [
                 [
                     'text' => 'Plantillas',
                     'url' => 'inventory-templates',
-                    'can' => 'templates.manage',
+                    'can' => 'templates.list',
                 ],
                 // "Entrega de llaves" oculto: módulo a medio construir (ver EntregaLlavesController).
             ],

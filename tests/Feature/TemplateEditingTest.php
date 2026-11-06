@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Livewire\TemplateBuilder;
 use App\Models\Condominio;
+use App\Models\InventarioBorrador;
 use App\Models\InventoryTemplate;
 use App\Models\User;
 use App\Services\Inventarios\InventarioFormulario;
@@ -12,6 +13,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class TemplateEditingTest extends TestCase
@@ -93,6 +95,78 @@ class TemplateEditingTest extends TestCase
 
         // …y el inventario ya diligenciado conserva la suya.
         $this->assertSame($habitacionesAntes, $inventario->propiedad->habitaciones()->count());
+    }
+
+    public function test_unused_template_can_be_deleted_by_admin_only(): void
+    {
+        $sinUso = InventoryTemplate::where('id', '!=', $this->plantilla->id)->firstOrFail();
+
+        // El agente gestiona plantillas pero no tiene templates.delete.
+        $this->actingAs($this->agente)
+            ->delete(route('inventory-templates.destroy', $sinUso))
+            ->assertForbidden();
+
+        $this->actingAs($this->usuario(RoleSeeder::ADMIN))
+            ->delete(route('inventory-templates.destroy', $sinUso))
+            ->assertRedirect(route('inventory-templates.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted($sinUso);
+    }
+
+    public function test_template_used_by_an_inventory_cannot_be_deleted(): void
+    {
+        $this->actingAs($this->agente);
+        $inventario = $this->inventarioDesdePlantilla();
+        $inventario->delete(); // aun eliminado, el inventario la sigue referenciando
+
+        $this->actingAs($this->usuario(RoleSeeder::ADMIN))
+            ->delete(route('inventory-templates.destroy', $this->plantilla))
+            ->assertSessionHas('danger');
+
+        $this->assertNotSoftDeleted($this->plantilla);
+    }
+
+    public function test_template_with_an_inventory_in_progress_cannot_be_deleted(): void
+    {
+        InventarioBorrador::create(['user_id' => $this->agente->id, 'plantilla_id' => $this->plantilla->id, 'paso' => 2, 'estado' => []]);
+
+        $this->actingAs($this->usuario(RoleSeeder::ADMIN))
+            ->delete(route('inventory-templates.destroy', $this->plantilla))
+            ->assertSessionHas('danger');
+
+        $this->assertNotSoftDeleted($this->plantilla);
+    }
+
+    public function test_listing_shows_actions_according_to_permissions(): void
+    {
+        $this->actingAs($this->agente)->get(route('inventory-templates.index'))
+            ->assertOk()
+            ->assertSee(route('inventory-templates.create'), false)
+            ->assertDontSee('action="' . route('inventory-templates.destroy', $this->plantilla) . '"', false);
+
+        $soloVer = Role::create(['name' => 'Solo ver plantillas', 'guard_name' => 'web']);
+        $soloVer->givePermissionTo('templates.list');
+
+        $this->actingAs($this->usuario('Solo ver plantillas'))->get(route('inventory-templates.index'))
+            ->assertOk()
+            ->assertSee($this->plantilla->nombre)
+            ->assertDontSee(route('inventory-templates.create'), false)
+            ->assertDontSee(route('inventory-templates.edit', $this->plantilla), false);
+    }
+
+    public function test_livewire_save_requires_the_matching_permission(): void
+    {
+        $soloCrear = Role::create(['name' => 'Solo crear plantillas', 'guard_name' => 'web']);
+        $soloCrear->givePermissionTo(['templates.list', 'templates.create']);
+        $this->actingAs($this->usuario('Solo crear plantillas'));
+
+        Livewire::test(TemplateBuilder::class, ['plantillaId' => $this->plantilla->id])
+            ->set('nombrePlantilla', 'Cambio no autorizado')
+            ->call('guardarPlantilla')
+            ->assertForbidden();
+
+        $this->assertNotSame('Cambio no autorizado', $this->plantilla->fresh()->nombre);
     }
 
     private function inventarioDesdePlantilla()

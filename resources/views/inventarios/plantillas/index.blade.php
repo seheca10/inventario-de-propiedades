@@ -19,11 +19,13 @@
             </div>
         </div>
 
-        <a href="{{ route('inventory-templates.create') }}"
-           class="btn btn-primary btn-add-template">
-            <i class="fas fa-plus mr-2"></i>
-            Añadir plantilla
-        </a>
+        @can('templates.create')
+            <a href="{{ route('inventory-templates.create') }}"
+               class="btn btn-primary btn-add-template">
+                <i class="fas fa-plus mr-2"></i>
+                Añadir plantilla
+            </a>
+        @endcan
     </div>
 @stop
 
@@ -162,6 +164,7 @@
                     <th>Tipo de propiedad</th>
                     <th class="text-center">Habitaciones</th>
                     <th class="text-center">Baños</th>
+                    <th class="text-center">En uso</th>
                     <th class="text-right">Acciones</th>
                 </tr>
             </thead>
@@ -268,21 +271,52 @@
                         </td>
 
 
+                        {{-- USO --}}
+                        @php($enUso = $template->inventarios_count + $template->borradores_en_curso_count)
+                        <td class="text-center">
+                            @if ($enUso > 0)
+                                <span class="usage-badge"
+                                      title="{{ $template->inventarios_count }} inventario(s){{ $template->borradores_en_curso_count ? ' y ' . $template->borradores_en_curso_count . ' en curso' : '' }}">
+                                    <i class="fas fa-file-signature"></i>
+                                    {{ $enUso }}
+                                </span>
+                            @else
+                                <span class="usage-none">Sin usar</span>
+                            @endif
+                        </td>
+
+
                         {{-- ACCIONES --}}
                         <td>
 
                             <div class="actions">
 
-                                {{-- EDITAR --}}
-                                <a href="{{ route('inventory-templates.edit', $template) }}"
-                                   class="action-btn edit"
-                                   title="Editar">
+                                @can('templates.edit')
+                                    <a href="{{ route('inventory-templates.edit', $template) }}"
+                                       class="action-btn edit"
+                                       title="Editar">
+                                        <i class="fas fa-pen"></i>
+                                    </a>
+                                @endcan
 
-                                    <i class="fas fa-pen"></i>
-
-                                </a>
-
-                                {{-- ELIMINAR: pendiente de definir (hay inventarios que referencian la plantilla). --}}
+                                {{-- Una plantilla usada por inventarios no se puede eliminar (ver destroyTemplate). --}}
+                                @can('templates.delete')
+                                    @if ($enUso > 0)
+                                        <span class="action-btn delete disabled"
+                                              title="No se puede eliminar: la usan {{ $enUso }} inventario(s)">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </span>
+                                    @else
+                                        <form action="{{ route('inventory-templates.destroy', $template) }}" method="POST" class="m-0"
+                                              onsubmit="return confirm('¿Eliminar la plantilla «{{ addslashes($template->nombre) }}»? Ya no se podrá elegir para inventarios nuevos.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="action-btn delete" title="Eliminar">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endcan
 
                             </div>
 
@@ -293,7 +327,7 @@
                 @empty
 
                     <tr>
-                        <td colspan="5">
+                        <td colspan="6">
 
                             <div class="empty-state">
 
@@ -308,13 +342,13 @@
                                     para comenzar.
                                 </p>
 
-                                <a href="{{ route('inventory-templates.create') }}"
-                                   class="btn btn-primary">
-
-                                    <i class="fas fa-plus mr-2"></i>
-                                    Crear plantilla
-
-                                </a>
+                                @can('templates.create')
+                                    <a href="{{ route('inventory-templates.create') }}"
+                                       class="btn btn-primary">
+                                        <i class="fas fa-plus mr-2"></i>
+                                        Crear plantilla
+                                    </a>
+                                @endcan
 
                             </div>
 
@@ -728,6 +762,31 @@
     .action-btn.delete:hover {
         background: #dc3545;
         color: #fff;
+    }
+
+    .action-btn.disabled,
+    .action-btn.disabled:hover {
+        opacity: .35;
+        cursor: not-allowed;
+        background: rgba(220,53,69,.08);
+        color: #ef6262;
+    }
+
+    .usage-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 7px;
+        background: rgba(0,123,255,.12);
+        color: #50a2ff;
+        font-weight: 600;
+        font-size: 12px;
+    }
+
+    .usage-none {
+        color: #78838e;
+        font-size: 12px;
     }
 
 
