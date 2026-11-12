@@ -53,6 +53,9 @@
 .tabla-ambiente .texto-observacion { font-size: 10px; color: #26262E; margin-bottom: 6px; }
 .tabla-ambiente .img-evidencia { border: 1px solid #E4E7EF; }
 
+/* ===== Ocupación (residentes / placas) ===== */
+.placa { letter-spacing: 1px; }
+
 /* Estados (DocumentoInventario::estado) */
 .valor { font-weight: bold; font-size: 9px; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
 .estado-bueno { background-color: #E6F6EC; color: #1E7B45; }

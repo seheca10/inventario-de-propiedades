@@ -6,9 +6,11 @@ use App\Http\Livewire\Traits\AuthorizesInventoryEdits;
 use App\Models\Condominio;
 use App\Models\Inventario;
 use App\Models\InventarioBorrador;
+use App\Models\InventarioVehiculo;
 use App\Models\InventoryTemplate;
 use App\Services\Inventarios\InventarioFormulario;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -42,6 +44,11 @@ class DiligenciarInventario extends Component
     public $secciones = [];
     public $valores = [];
     public $observaciones = [];
+
+    // Paso 4: residentes y vehículos
+    public $residentes = [];
+    public $tiene_vehiculos = '';
+    public $vehiculos = [];
 
     public $ultimoGuardado = null;
 
@@ -124,17 +131,90 @@ class DiligenciarInventario extends Component
     {
         $paso = (int) $paso;
 
-        if ($paso < 2 || $paso > 3 || ! $this->borradorId) {
+        if ($paso < 2 || $paso > 4 || ! $this->borradorId) {
             return;
         }
 
-        if ($paso === 3) {
+        if ($paso > 2) {
             $this->autoguardar(true); // guardar antes de validar: lo digitado no se pierde aunque falte algo
-            $this->validate($this->formulario()->reglasGenerales());
+            $this->validarHasta($paso - 1);
+        }
+
+        // Al llegar a residentes por primera vez, el arrendatario es el primero.
+        if ($paso === 4 && empty($this->residentes)) {
+            $this->residentes = [$this->formulario()->residenteVacio(
+                trim((string) ($this->inventario['arrendatario'] ?? '')),
+                InventarioFormulario::normalizarDocumento($this->inventario['numero_identificacion_arrendatario'] ?? ''),
+            )];
         }
 
         $this->paso = $paso;
         $this->autoguardar(true);
+    }
+
+    // =========================================================================
+    // Residentes y vehículos (paso 4)
+    // =========================================================================
+
+    public function agregarResidente(): void
+    {
+        if (count($this->residentes) < InventarioFormulario::MAX_RESIDENTES) {
+            $this->residentes[] = $this->formulario()->residenteVacio();
+            $this->autoguardar(true);
+        }
+    }
+
+    public function quitarResidente($indice): void
+    {
+        if (isset($this->residentes[$indice]) && count($this->residentes) > 1) {
+            unset($this->residentes[$indice]);
+            $this->residentes = array_values($this->residentes);
+            $this->resetErrorBag();
+            $this->autoguardar(true);
+        }
+    }
+
+    public function agregarVehiculo(): void
+    {
+        if (count($this->vehiculos) < InventarioFormulario::MAX_VEHICULOS) {
+            $this->vehiculos[] = $this->formulario()->vehiculoVacio();
+            $this->autoguardar(true);
+        }
+    }
+
+    public function quitarVehiculo($indice): void
+    {
+        if (isset($this->vehiculos[$indice])) {
+            unset($this->vehiculos[$indice]);
+            $this->vehiculos = array_values($this->vehiculos);
+            $this->resetErrorBag();
+
+            if (empty($this->vehiculos)) {
+                $this->tiene_vehiculos = 'No';
+            }
+
+            $this->autoguardar(true);
+        }
+    }
+
+    public function updatedTieneVehiculos($valor): void
+    {
+        if ($valor === 'Sí' && empty($this->vehiculos)) {
+            $this->vehiculos = [$this->formulario()->vehiculoVacio()];
+        }
+
+        $this->resetErrorBag('tiene_vehiculos');
+        $this->autoguardar(true);
+    }
+
+    /**
+     * La placa se guarda en mayúsculas y sin guiones mientras se digita.
+     */
+    public function updatedVehiculos($valor, $clave): void
+    {
+        if (str_ends_with((string) $clave, '.placa')) {
+            data_set($this->vehiculos, $clave, InventarioVehiculo::normalizarPlaca($valor));
+        }
     }
 
     // =========================================================================
@@ -193,6 +273,22 @@ class DiligenciarInventario extends Component
 
             if (count($partes) === 2 && $partes[0] === 'inventario' && array_key_exists($partes[1], InventarioFormulario::CAMPOS_GENERALES)) {
                 $this->inventario[$partes[1]] = mb_substr($valor, 0, 255);
+                $aplicados++;
+                continue;
+            }
+
+            if ($ruta === 'tiene_vehiculos' && in_array($valor, ['Sí', 'No'], true)) {
+                $this->tiene_vehiculos = $valor;
+                $aplicados++;
+                continue;
+            }
+
+            // Residentes y vehículos: solo filas que ya existen (agregar filas requiere conexión).
+            $camposFila = ['residentes' => ['nombre', 'tipo_documento', 'numero_documento'], 'vehiculos' => ['tipo', 'placa']];
+
+            if (count($partes) === 3 && isset($camposFila[$partes[0]]) && ctype_digit($partes[1])
+                && isset($this->{$partes[0]}[(int) $partes[1]]) && in_array($partes[2], $camposFila[$partes[0]], true)) {
+                $this->{$partes[0]}[(int) $partes[1]][$partes[2]] = mb_substr($valor, 0, 150);
                 $aplicados++;
                 continue;
             }
@@ -310,15 +406,13 @@ class DiligenciarInventario extends Component
         // errores de validación de un inventario ajeno.
         $existente = $this->inventarioId ? $this->authorizeInventarioEdit($this->inventarioId) : null;
 
+        $this->normalizarOcupacion();
         $this->autoguardar(true);
 
-        $formulario = $this->formulario();
-        [$reglasInspeccion, $mensajesInspeccion] = $formulario->reglasInspeccion($this->estadoActual());
+        // Si algo falta, el formulario vuelve al paso donde está el error.
+        $this->validarHasta(4);
 
-        $this->validate($formulario->reglasGenerales());
-        $this->validate($reglasInspeccion, $mensajesInspeccion);
-
-        $inventario = $formulario->guardar($this->estadoActual(), Auth::user(), $existente, $this->plantillaId);
+        $inventario = $this->formulario()->guardar($this->estadoActual(), Auth::user(), $existente, $this->plantillaId);
 
         if ($this->borradorId) {
             $this->borradorPropio($this->borradorId)->delete();
@@ -400,6 +494,10 @@ class DiligenciarInventario extends Component
         $this->secciones = $estado['secciones'] ?? [];
         $this->valores = $estado['valores'] ?? [];
         $this->observaciones = $estado['observaciones'] ?? [];
+        // Los borradores creados antes del paso 4 no traen estas claves.
+        $this->residentes = $estado['residentes'] ?? [];
+        $this->tiene_vehiculos = $estado['tiene_vehiculos'] ?? '';
+        $this->vehiculos = $estado['vehiculos'] ?? [];
     }
 
     private function estadoActual(): array
@@ -409,7 +507,54 @@ class DiligenciarInventario extends Component
             'secciones' => $this->secciones,
             'valores' => $this->valores,
             'observaciones' => $this->observaciones,
+            'residentes' => $this->residentes,
+            'tiene_vehiculos' => $this->tiene_vehiculos,
+            'vehiculos' => $this->vehiculos,
         ];
+    }
+
+    /**
+     * Valida los pasos 2..$hasta en orden. Si uno falla, el formulario se ubica
+     * en ese paso para que los errores queden a la vista.
+     */
+    private function validarHasta(int $hasta): void
+    {
+        $formulario = $this->formulario();
+        $pasos = [
+            2 => fn () => [$formulario->reglasGenerales(), []],
+            3 => fn () => $formulario->reglasInspeccion($this->estadoActual()),
+            4 => fn () => $formulario->reglasOcupacion($this->estadoActual()),
+        ];
+
+        foreach ($pasos as $paso => $reglas) {
+            if ($paso > $hasta) {
+                break;
+            }
+
+            [$reglasPaso, $mensajes] = $reglas();
+
+            try {
+                $this->validate($reglasPaso, $mensajes);
+            } catch (ValidationException $e) {
+                $this->paso = $paso;
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Placas y documentos en formato canónico antes de validar y guardar.
+     */
+    private function normalizarOcupacion(): void
+    {
+        foreach ($this->residentes as $i => $residente) {
+            $this->residentes[$i]['nombre'] = trim((string) ($residente['nombre'] ?? ''));
+            $this->residentes[$i]['numero_documento'] = InventarioFormulario::normalizarDocumento($residente['numero_documento'] ?? '');
+        }
+
+        foreach ($this->vehiculos as $i => $vehiculo) {
+            $this->vehiculos[$i]['placa'] = InventarioVehiculo::normalizarPlaca($vehiculo['placa'] ?? '');
+        }
     }
 
     private function formulario(): InventarioFormulario

@@ -84,6 +84,20 @@ class Inventario extends Model
         return $this->hasMany(InventarioSeccionExtra::class)->orderBy('orden');
     }
 
+    /**
+     * Residentes del inmueble (último paso del formulario). Los inventarios
+     * anteriores a esta sección no tienen filas.
+     */
+    public function residentes()
+    {
+        return $this->hasMany(InventarioResidente::class)->orderBy('orden');
+    }
+
+    public function vehiculos()
+    {
+        return $this->hasMany(InventarioVehiculo::class)->orderBy('orden');
+    }
+
     public function plantilla()
     {
         return $this->belongsTo(InventoryTemplate::class, 'plantilla_id');

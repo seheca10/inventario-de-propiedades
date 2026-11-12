@@ -124,4 +124,39 @@ class DocumentoInventarioTest extends TestCase
             ->assertOk()
             ->assertSee('aún no se ha diligenciado');
     }
+
+    public function test_document_lists_residents_and_vehicles(): void
+    {
+        $inventario = $this->inventarioCompleto();
+        $inventario->residentes()->createMany([
+            ['nombre' => 'Juan Castro', 'tipo_documento' => 'CC', 'numero_documento' => '1077084200', 'orden' => 0],
+            ['nombre' => 'Sofía Castro', 'tipo_documento' => 'TI', 'numero_documento' => '1045123456', 'orden' => 1],
+        ]);
+        $inventario->vehiculos()->create(['tipo' => 'Moto', 'placa' => 'XYZ12D', 'orden' => 0]);
+
+        $this->actingAs($this->agente)->get(route('view-document', $inventario))
+            ->assertOk()
+            ->assertSee('Residentes (2)')
+            ->assertSee('Sofía Castro')
+            ->assertSee('TI 1045123456')
+            ->assertSee('Vehículos (1)')
+            ->assertSee('XYZ12D');
+
+        $this->actingAs($this->agente)->get(route('download-document', $inventario))->assertOk();
+    }
+
+    public function test_residents_without_vehicles_say_so_and_old_inventories_omit_the_section(): void
+    {
+        $inventario = $this->inventarioCompleto();
+
+        // Inventario anterior a la sección: no aparece.
+        $this->actingAs($this->agente)->get(route('view-document', $inventario))->assertOk()->assertDontSee('no registran vehículos')->assertDontSee('Residentes (');
+
+        $inventario->residentes()->create(['nombre' => 'Juan Castro', 'tipo_documento' => 'CC', 'numero_documento' => '1077', 'orden' => 0]);
+
+        $this->actingAs($this->agente)->get(route('view-document', $inventario))
+            ->assertOk()
+            ->assertSee('Residentes y vehículos')
+            ->assertSee('no registran vehículos');
+    }
 }

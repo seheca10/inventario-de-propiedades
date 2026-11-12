@@ -4,7 +4,7 @@
             <h2>Ficha del Inmueble y Contrato</h2>
             <p>Completa la información formal, características físicas, llaves y lecturas de medidores.</p>
         </div>
-        <span class="ui-counter-badge">Paso 2 de 3</span>
+        <span class="ui-counter-badge">Paso 2 de 4</span>
     </header>
 
     <div class="ui-form-sections-grid">

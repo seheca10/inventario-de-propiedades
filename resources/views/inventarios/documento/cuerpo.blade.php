@@ -131,6 +131,56 @@
     <div class="doc-heading">Detalle por área</div>
     @include('partials.view-pdf.ambientes')
 
+    {{-- ===== Residentes y vehículos (los inventarios anteriores a esta sección no tienen) ===== --}}
+    @if ($inventario->residentes->isNotEmpty())
+        <div class="ocupacion">
+            <div class="doc-heading">Residentes y vehículos</div>
+            <table class="tabla-ambiente">
+                <thead>
+                    <tr><th class="titulo-seccion" colspan="3">Residentes ({{ $inventario->residentes->count() }})</th></tr>
+                    <tr>
+                        <th class="subtitulo" style="width: 6%">#</th>
+                        <th class="subtitulo">Nombre</th>
+                        <th class="subtitulo" style="width: 34%">Documento</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($inventario->residentes as $i => $residente)
+                        <tr>
+                            <td class="campo">{{ $i + 1 }}</td>
+                            <td><b>{{ $residente->nombre }}</b></td>
+                            <td>{{ $residente->tipo_documento }} {{ $residente->numero_documento }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+
+            <table class="tabla-ambiente">
+                <thead>
+                    <tr><th class="titulo-seccion" colspan="3">Vehículos ({{ $inventario->vehiculos->count() }})</th></tr>
+                    @if ($inventario->vehiculos->isNotEmpty())
+                        <tr>
+                            <th class="subtitulo" style="width: 6%">#</th>
+                            <th class="subtitulo">Tipo</th>
+                            <th class="subtitulo" style="width: 34%">Placa</th>
+                        </tr>
+                    @endif
+                </thead>
+                <tbody>
+                    @forelse ($inventario->vehiculos as $i => $vehiculo)
+                        <tr>
+                            <td class="campo">{{ $i + 1 }}</td>
+                            <td>{{ $vehiculo->tipo }}</td>
+                            <td><b class="placa">{{ $vehiculo->placa }}</b></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3" class="campo">Los residentes no registran vehículos.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     {{-- ===== Firmas ===== --}}
     <div class="firmas">
         <div class="doc-heading">Constancia y firmas</div>

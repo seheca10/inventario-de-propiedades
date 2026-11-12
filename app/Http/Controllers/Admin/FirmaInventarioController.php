@@ -131,6 +131,8 @@ class FirmaInventarioController extends Controller
             'firma',
             'observaciones',
             'seccionesExtra',
+            'residentes',
+            'vehiculos',
             'propiedad.habitaciones',
             'propiedad.banosAdicionales',
             'propiedad.observacionesHabitaciones',

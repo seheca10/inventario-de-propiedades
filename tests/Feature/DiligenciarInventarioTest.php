@@ -55,6 +55,10 @@ class DiligenciarInventarioTest extends TestCase
             ->set('observacionTexto', 'Puerta descolgada')
             ->call('guardarObservacion')
             ->assertHasNoErrors()
+            ->call('irAPaso', 4)
+            ->assertHasNoErrors()
+            ->assertSet('paso', 4)
+            ->set('tiene_vehiculos', 'No')
             ->call('guardarInventario')
             ->assertHasNoErrors()
             ->assertRedirect(route('inventarios.index'));
@@ -143,6 +147,7 @@ class DiligenciarInventarioTest extends TestCase
             ->assertSet('paso', 2)
             ->call('irAPaso', 3)
             ->set("valores.hab_{$habitacionId}.ventana", 'Malo')
+            ->call('irAPaso', 4)
             ->call('guardarInventario')
             ->assertHasNoErrors()
             ->assertRedirect(route('inventarios.index'));
@@ -151,6 +156,137 @@ class DiligenciarInventarioTest extends TestCase
         $this->assertSame($habitacionId, $inventario->propiedad->habitaciones()->first()->id);
         $this->assertSame(1, Inventario::count());
         $this->assertSame(0, InventarioBorrador::count());
+    }
+
+    // ===== Residentes y vehículos (paso 4) =====
+
+    public function test_residents_step_starts_with_the_tenant_and_saves_people_and_vehicles(): void
+    {
+        $componente = $this->iniciar();
+        $this->llenarDatosBasicos($componente)->set('inventario.numero_identificacion_arrendatario', '1.077.084.200')
+            ->call('irAPaso', 3)->call('irAPaso', 4)
+            ->assertSet('paso', 4)
+            ->assertSet('residentes.0.nombre', 'Juan Castro')
+            ->assertSet('residentes.0.numero_documento', '1077084200');
+
+        $componente
+            ->call('agregarResidente')
+            ->set('residentes.1.nombre', 'Sofía Castro')
+            ->set('residentes.1.tipo_documento', 'TI')
+            ->set('residentes.1.numero_documento', '1045 123 456')
+            ->set('tiene_vehiculos', 'Sí')
+            ->assertCount('vehiculos', 1)
+            ->set('vehiculos.0.placa', 'abc-123')
+            ->assertSet('vehiculos.0.placa', 'ABC123')
+            ->call('agregarVehiculo')
+            ->set('vehiculos.1.tipo', 'Moto')
+            ->set('vehiculos.1.placa', 'xyz12d')
+            ->call('guardarInventario')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('inventarios.index'));
+
+        $inventario = Inventario::latest('id')->firstOrFail();
+        $this->assertSame(['Juan Castro', 'Sofía Castro'], $inventario->residentes->pluck('nombre')->all());
+        $this->assertSame('1045123456', $inventario->residentes[1]->numero_documento);
+        $this->assertSame(['ABC123', 'XYZ12D'], $inventario->vehiculos->pluck('placa')->all());
+        $this->assertSame('Moto', $inventario->vehiculos[1]->tipo);
+    }
+
+    public function test_residents_step_is_mandatory(): void
+    {
+        $componente = $this->iniciar();
+        $this->llenarDatosBasicos($componente)->call('irAPaso', 3)->call('irAPaso', 4)
+            ->set('residentes.0.numero_documento', '')
+            ->call('guardarInventario')
+            ->assertHasErrors(['tiene_vehiculos', 'residentes.0.numero_documento'])
+            ->assertSet('paso', 4)
+            ->set('residentes.0.numero_documento', '1077084200')
+            ->set('tiene_vehiculos', 'Sí')
+            ->set('vehiculos.0.placa', 'AB')
+            ->call('guardarInventario')
+            ->assertHasErrors('vehiculos.0.placa');
+
+        $this->assertSame(0, Inventario::count());
+    }
+
+    public function test_saving_goes_back_to_the_step_with_the_error(): void
+    {
+        $componente = $this->iniciar();
+        $habitacion = $this->claveDe($componente, 'Habitación Adicional 1');
+
+        $this->llenarDatosBasicos($componente)->call('irAPaso', 3)->call('irAPaso', 4)
+            ->set('tiene_vehiculos', 'No')
+            ->set("valores.{$habitacion}.puerta", '')
+            ->call('guardarInventario')
+            ->assertHasErrors("valores.{$habitacion}.puerta")
+            ->assertSet('paso', 3);
+
+        $this->assertSame(0, Inventario::count());
+    }
+
+    public function test_answering_no_removes_vehicles_when_editing(): void
+    {
+        $inventario = $this->inventarioGuardado();
+        $inventario->vehiculos()->create(['tipo' => 'Carro', 'placa' => 'ABC123', 'orden' => 0]);
+
+        Livewire::actingAs($this->agente)
+            ->test(DiligenciarInventario::class, ['inventarioId' => $inventario->id])
+            ->assertSet('tiene_vehiculos', 'Sí')
+            ->assertSet('vehiculos.0.placa', 'ABC123')
+            ->call('irAPaso', 3)->call('irAPaso', 4)
+            ->set('tiene_vehiculos', 'No')
+            ->call('guardarInventario')
+            ->assertHasNoErrors();
+
+        $this->assertSame(0, $inventario->vehiculos()->count());
+        $this->assertSame(1, $inventario->residentes()->count());
+    }
+
+    public function test_inventory_from_before_this_step_must_complete_it_when_edited(): void
+    {
+        $inventario = $this->inventarioGuardado();
+        $inventario->residentes()->delete(); // como los inventarios que ya están en producción
+
+        Livewire::actingAs($this->agente)
+            ->test(DiligenciarInventario::class, ['inventarioId' => $inventario->id])
+            ->assertSet('residentes', [])
+            ->assertSet('tiene_vehiculos', '')
+            ->call('irAPaso', 3)->call('irAPaso', 4)
+            ->assertSet('residentes.0.nombre', 'Juan Castro')
+            ->call('guardarInventario')
+            ->assertHasErrors('tiene_vehiculos');
+    }
+
+    public function test_offline_backup_restores_residents_and_vehicles_of_existing_rows(): void
+    {
+        $componente = $this->iniciar();
+        $this->llenarDatosBasicos($componente)->call('irAPaso', 3)->call('irAPaso', 4)->set('tiene_vehiculos', 'Sí');
+
+        $componente->call('restaurarDesdeDispositivo', [
+            'residentes.0.nombre' => 'Juan Castro Pérez',
+            'residentes.5.nombre' => 'Fila que no existe',
+            'residentes.0.id' => '999',
+            'vehiculos.0.placa' => 'QWE987',
+            'tiene_vehiculos' => 'Sí',
+        ])
+            ->assertSet('residentes.0.nombre', 'Juan Castro Pérez')
+            ->assertSet('residentes.0.id', null)
+            ->assertCount('residentes', 1)
+            ->assertSet('vehiculos.0.placa', 'QWE987');
+    }
+
+    public function test_draft_saved_before_this_step_still_loads(): void
+    {
+        $borradorId = $this->iniciar()->get('borradorId');
+        $borrador = InventarioBorrador::findOrFail($borradorId);
+        $estado = $borrador->estado;
+        unset($estado['residentes'], $estado['tiene_vehiculos'], $estado['vehiculos']);
+        $borrador->forceFill(['estado' => $estado])->save();
+
+        Livewire::actingAs($this->agente)
+            ->test(DiligenciarInventario::class, ['borrador' => $borradorId])
+            ->assertSet('residentes', [])
+            ->assertSet('tiene_vehiculos', '');
     }
 
     public function test_another_agent_cannot_open_the_edit_form(): void
@@ -208,7 +344,9 @@ class DiligenciarInventarioTest extends TestCase
     private function inventarioGuardado(): Inventario
     {
         $componente = $this->iniciar();
-        $this->llenarDatosBasicos($componente)->call('irAPaso', 3)->call('guardarInventario')->assertHasNoErrors();
+        $this->llenarDatosBasicos($componente)->call('irAPaso', 3)->call('irAPaso', 4)
+            ->set('tiene_vehiculos', 'No')
+            ->call('guardarInventario')->assertHasNoErrors();
 
         return Inventario::latest('id')->firstOrFail();
     }

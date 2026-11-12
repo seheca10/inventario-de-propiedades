@@ -5,7 +5,9 @@ namespace App\Services\Inventarios;
 use App\Models\BanoAdicional;
 use App\Models\Habitacion;
 use App\Models\Inventario;
+use App\Models\InventarioResidente;
 use App\Models\InventarioSeccionExtra;
+use App\Models\InventarioVehiculo;
 use App\Models\InventoryTemplate;
 use App\Models\ObservacionAdicional;
 use App\Models\ObservacionAdicionalHabitacion;
@@ -25,6 +27,9 @@ use Illuminate\Support\Facades\DB;
  *     'secciones'     => [[key, tipo, titulo, campos[], record_id], ...]
  *     'valores'       => [seccionKey => [campo => 'Bueno'|...], ...]
  *     'observaciones' => [[id, seccion, seccion_titulo, texto, imagen], ...]
+ *     'residentes'      => [[id, nombre, tipo_documento, numero_documento], ...]
+ *     'tiene_vehiculos' => 'Sí' | 'No' | ''                       // '' = sin responder
+ *     'vehiculos'       => [[id, tipo, placa], ...]
  *   ]
  *
  * Los valores van POR SECCIÓN. Antes se indexaban solo por nombre de campo, así
@@ -37,6 +42,8 @@ use Illuminate\Support\Facades\DB;
  *  - baño adicional → una fila de `bano_adicionals`
  *  - cualquier otra sección (balcón, patio, estudio, o una principal repetida)
  *    → `inventario_secciones_extra` (JSON)
+ *  - residentes y vehículos (último paso) → `inventario_residentes` e
+ *    `inventario_vehiculos`. Los inventarios v1 no tienen filas ahí.
  */
 class InventarioFormulario
 {
@@ -46,6 +53,10 @@ class InventarioFormulario
     public const CAMPOS_TEXTO = ['tipo_material_persianas'];
 
     public const TIPOS_PRINCIPALES = ['entrada', 'hall', 'cocina', 'alcoba_principal', 'bano_principal'];
+
+    public const MAX_RESIDENTES = 20;
+
+    public const MAX_VEHICULOS = 10;
 
     /** Datos generales del inventario con su valor por defecto. */
     public const CAMPOS_GENERALES = [
@@ -143,6 +154,9 @@ class InventarioFormulario
             'secciones' => $secciones,
             'valores' => $valores,
             'observaciones' => [],
+            'residentes' => [],
+            'tiene_vehiculos' => '',
+            'vehiculos' => [],
         ];
     }
 
@@ -152,7 +166,7 @@ class InventarioFormulario
      */
     public function desdeInventario(Inventario $inventario): array
     {
-        $inventario->loadMissing(['propiedad.habitaciones', 'propiedad.banosAdicionales', 'seccionesExtra', 'observaciones']);
+        $inventario->loadMissing(['propiedad.habitaciones', 'propiedad.banosAdicionales', 'seccionesExtra', 'observaciones', 'residentes', 'vehiculos']);
         $propiedad = $inventario->propiedad;
         $labels = SeccionFields::getSeccionesDisponibles();
 
@@ -203,7 +217,28 @@ class InventarioFormulario
             'secciones' => $secciones,
             'valores' => $valores,
             'observaciones' => $this->observacionesDe($inventario, $secciones),
+            'residentes' => $inventario->residentes
+                ->map(fn ($r) => ['id' => $r->id, 'nombre' => $r->nombre, 'tipo_documento' => $r->tipo_documento, 'numero_documento' => $r->numero_documento])
+                ->all(),
+            // Sin residentes = inventario anterior a esta sección: la pregunta queda sin responder.
+            'tiene_vehiculos' => $inventario->vehiculos->isNotEmpty() ? 'Sí' : ($inventario->residentes->isNotEmpty() ? 'No' : ''),
+            'vehiculos' => $inventario->vehiculos
+                ->map(fn ($v) => ['id' => $v->id, 'tipo' => $v->tipo, 'placa' => $v->placa])
+                ->all(),
         ];
+    }
+
+    /**
+     * Fila vacía de residente. El primero se precarga con el arrendatario.
+     */
+    public function residenteVacio(string $nombre = '', string $documento = ''): array
+    {
+        return ['id' => null, 'nombre' => $nombre, 'tipo_documento' => 'CC', 'numero_documento' => $documento];
+    }
+
+    public function vehiculoVacio(): array
+    {
+        return ['id' => null, 'tipo' => 'Carro', 'placa' => ''];
     }
 
     // =========================================================================
@@ -279,6 +314,65 @@ class InventarioFormulario
         return [$reglas, $mensajes];
     }
 
+    /**
+     * Reglas de residentes y vehículos (paso 4). Obligatorio: al menos un
+     * residente con nombre y documento, y responder si tienen vehículo; si la
+     * respuesta es "Sí", al menos una placa.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    public function reglasOcupacion(array $estado): array
+    {
+        $reglas = [
+            'residentes' => 'required|array|min:1|max:' . self::MAX_RESIDENTES,
+            'tiene_vehiculos' => 'required|in:Sí,No',
+        ];
+        $mensajes = [
+            'residentes.required' => 'Registra al menos un residente.',
+            'residentes.min' => 'Registra al menos un residente.',
+            'residentes.max' => 'Máximo ' . self::MAX_RESIDENTES . ' residentes.',
+            'tiene_vehiculos.required' => 'Indica si los residentes tienen vehículo.',
+            'tiene_vehiculos.in' => 'Indica si los residentes tienen vehículo.',
+        ];
+
+        foreach (array_keys($estado['residentes'] ?? []) as $i) {
+            $n = $i + 1;
+            $reglas["residentes.{$i}.nombre"] = 'required|string|min:3|max:150';
+            $reglas["residentes.{$i}.tipo_documento"] = 'required|in:' . implode(',', array_keys(InventarioResidente::TIPOS_DOCUMENTO));
+            $reglas["residentes.{$i}.numero_documento"] = 'required|string|min:3|max:30|distinct:ignore_case';
+            $mensajes["residentes.{$i}.nombre.required"] = "Residente {$n}: escribe el nombre completo.";
+            $mensajes["residentes.{$i}.nombre.min"] = "Residente {$n}: el nombre es muy corto.";
+            $mensajes["residentes.{$i}.nombre.max"] = "Residente {$n}: el nombre es muy largo.";
+            $mensajes["residentes.{$i}.tipo_documento.required"] = "Residente {$n}: selecciona el tipo de documento.";
+            $mensajes["residentes.{$i}.tipo_documento.in"] = "Residente {$n}: selecciona el tipo de documento.";
+            $mensajes["residentes.{$i}.numero_documento.required"] = "Residente {$n}: escribe el número de documento.";
+            $mensajes["residentes.{$i}.numero_documento.min"] = "Residente {$n}: el documento es muy corto.";
+            $mensajes["residentes.{$i}.numero_documento.max"] = "Residente {$n}: el documento es muy largo.";
+            $mensajes["residentes.{$i}.numero_documento.distinct"] = "Residente {$n}: ese documento ya está en otro residente.";
+        }
+
+        if (($estado['tiene_vehiculos'] ?? '') === 'Sí') {
+            $reglas['vehiculos'] = 'required|array|min:1|max:' . self::MAX_VEHICULOS;
+            $mensajes['vehiculos.required'] = 'Registra la placa de al menos un vehículo.';
+            $mensajes['vehiculos.min'] = 'Registra la placa de al menos un vehículo.';
+            $mensajes['vehiculos.max'] = 'Máximo ' . self::MAX_VEHICULOS . ' vehículos.';
+
+            foreach (array_keys($estado['vehiculos'] ?? []) as $i) {
+                $n = $i + 1;
+                $reglas["vehiculos.{$i}.tipo"] = 'required|in:' . implode(',', InventarioVehiculo::TIPOS);
+                // Placas colombianas: ABC123 (carro) o ABC12D (moto); 5 a 7 caracteres por placas especiales.
+                $reglas["vehiculos.{$i}.placa"] = ['required', 'string', 'regex:/^[A-Z0-9]{5,7}$/', 'distinct'];
+                $mensajes["vehiculos.{$i}.tipo.required"] = "Vehículo {$n}: selecciona el tipo.";
+                $mensajes["vehiculos.{$i}.tipo.in"] = "Vehículo {$n}: selecciona el tipo.";
+                $mensajes["vehiculos.{$i}.placa.required"] = "Vehículo {$n}: escribe la placa.";
+                $mensajes["vehiculos.{$i}.placa.regex"] = "Vehículo {$n}: la placa debe tener de 5 a 7 letras o números (ej. ABC123).";
+                $mensajes["vehiculos.{$i}.placa.distinct"] = "Vehículo {$n}: esa placa está repetida.";
+            }
+        }
+
+        return [$reglas, $mensajes];
+    }
+
     // =========================================================================
     // Persistencia
     // =========================================================================
@@ -312,6 +406,8 @@ class InventarioFormulario
             $this->sincronizarBanos($estado, $propiedad);
             $this->sincronizarExtras($estado, $inventario);
             $this->sincronizarObservaciones($estado, $inventario, $propiedad);
+            $this->sincronizarResidentes($estado, $inventario);
+            $this->sincronizarVehiculos($estado, $inventario);
 
             return $inventario->fresh();
         });
@@ -524,6 +620,59 @@ class InventarioFormulario
 
         ObservacionAdicional::where('inventario_id', $inventario->id)->whereNotIn('id', $conservarGenerales)->delete();
         ObservacionAdicionalHabitacion::where('propiedad_id', $propiedad->id)->whereNotIn('id', $conservarSeccion)->delete();
+    }
+
+    private function sincronizarResidentes(array $estado, Inventario $inventario): void
+    {
+        $conservar = [];
+
+        foreach (array_values($estado['residentes'] ?? []) as $orden => $residente) {
+            $fila = ! empty($residente['id']) ? InventarioResidente::where('inventario_id', $inventario->id)->find($residente['id']) : null;
+            $fila ??= new InventarioResidente();
+
+            $fila->forceFill([
+                'inventario_id' => $inventario->id,
+                'nombre' => trim((string) $residente['nombre']),
+                'tipo_documento' => $residente['tipo_documento'],
+                'numero_documento' => self::normalizarDocumento($residente['numero_documento'] ?? ''),
+                'orden' => $orden,
+            ])->save();
+            $conservar[] = $fila->id;
+        }
+
+        InventarioResidente::where('inventario_id', $inventario->id)->whereNotIn('id', $conservar)->delete();
+    }
+
+    /**
+     * Con la respuesta "No" se eliminan los vehículos que hubiera.
+     */
+    private function sincronizarVehiculos(array $estado, Inventario $inventario): void
+    {
+        $vehiculos = ($estado['tiene_vehiculos'] ?? '') === 'Sí' ? array_values($estado['vehiculos'] ?? []) : [];
+        $conservar = [];
+
+        foreach ($vehiculos as $orden => $vehiculo) {
+            $fila = ! empty($vehiculo['id']) ? InventarioVehiculo::where('inventario_id', $inventario->id)->find($vehiculo['id']) : null;
+            $fila ??= new InventarioVehiculo();
+
+            $fila->forceFill([
+                'inventario_id' => $inventario->id,
+                'tipo' => $vehiculo['tipo'],
+                'placa' => InventarioVehiculo::normalizarPlaca($vehiculo['placa'] ?? ''),
+                'orden' => $orden,
+            ])->save();
+            $conservar[] = $fila->id;
+        }
+
+        InventarioVehiculo::where('inventario_id', $inventario->id)->whereNotIn('id', $conservar)->delete();
+    }
+
+    /**
+     * Documento sin puntos ni espacios ("1.077.084 200" → "1077084200").
+     */
+    public static function normalizarDocumento(?string $documento): string
+    {
+        return mb_strtoupper(preg_replace('/[\s.]+/u', '', (string) $documento));
     }
 
     private function observacionesDe(Inventario $inventario, array $secciones): array

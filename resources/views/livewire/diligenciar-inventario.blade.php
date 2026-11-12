@@ -50,11 +50,23 @@
 
             <div class="ui-stepper-divider {{ $paso >= 3 ? 'is-filled' : '' }}"></div>
 
-            <button type="button" wire:click="irAPaso(3)" class="ui-step-btn {{ $paso == 3 ? 'is-active' : '' }}" @if($paso < 2) disabled @endif>
-                <div class="ui-step-indicator"><span>{{ $inventarioId ? 2 : 3 }}</span></div>
+            <button type="button" wire:click="irAPaso(3)" class="ui-step-btn {{ $paso == 3 ? 'is-active' : '' }} {{ $paso > 3 ? 'is-done' : '' }}" @if($paso < 2) disabled @endif>
+                <div class="ui-step-indicator">
+                    @if($paso > 3) <i class="fas fa-check"></i> @else <span>{{ $inventarioId ? 2 : 3 }}</span> @endif
+                </div>
                 <div class="ui-step-meta">
                     <span class="ui-step-title">Inspección</span>
                     <span class="ui-step-subtitle">Revisión de áreas</span>
+                </div>
+            </button>
+
+            <div class="ui-stepper-divider {{ $paso >= 4 ? 'is-filled' : '' }}"></div>
+
+            <button type="button" wire:click="irAPaso(4)" class="ui-step-btn {{ $paso == 4 ? 'is-active' : '' }}" @if($paso < 2) disabled @endif>
+                <div class="ui-step-indicator"><span>{{ $inventarioId ? 3 : 4 }}</span></div>
+                <div class="ui-step-meta">
+                    <span class="ui-step-title">Residentes</span>
+                    <span class="ui-step-subtitle">Personas y vehículos</span>
                 </div>
             </button>
         </div>
@@ -77,7 +89,7 @@
                     @foreach($borradores as $borrador)
                         <article class="ui-template-card" wire:key="borrador-{{ $borrador->id }}">
                             <div class="ui-card-topbar">
-                                <span class="ui-prop-type"><i class="fas fa-history"></i> Paso {{ $borrador->paso }} de 3</span>
+                                <span class="ui-prop-type"><i class="fas fa-history"></i> Paso {{ $borrador->paso }} de 4</span>
                             </div>
                             <h3 class="ui-card-title">{{ $borrador->resumen }}</h3>
                             <p class="ui-condominio-tag">
@@ -152,6 +164,9 @@
 
     @elseif($paso == 3)
         @include('inventarios.nuevo.partials.paso-3-inspeccion')
+
+    @elseif($paso == 4)
+        @include('inventarios.nuevo.partials.paso-4-residentes')
     @endif
 </div>
 
@@ -479,8 +494,51 @@
         font-weight: 600;
         cursor: not-allowed;
     }
-    .ui-input.is-invalid {
+    .ui-input.is-invalid, .ui-select.is-invalid {
         border-color: #ef4444;
+    }
+
+    /* ==========================================================
+       RESIDENTES Y VEHÍCULOS (PASO 4)
+       ========================================================== */
+    .ui-res-count {
+        margin-left: auto;
+        background: #e0e7ff;
+        color: var(--ui-primary);
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 0.2rem 0.6rem;
+        border-radius: 20px;
+    }
+    .ui-res-list { display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1rem; }
+    .ui-res-row {
+        border: 1px solid var(--ui-border);
+        border-radius: 10px;
+        padding: 0.85rem 1rem 0.25rem;
+        background: #f8fafc;
+    }
+    .ui-res-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .ui-res-num { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ui-text-muted); }
+    .ui-res-remove {
+        border: 0; background: transparent; color: #ef4444; cursor: pointer;
+        width: 34px; height: 34px; border-radius: 8px;
+    }
+    .ui-res-remove:hover { background: #fee2e2; }
+    .ui-res-doc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 0.75rem; }
+    .ui-res-doc .ui-field-group { margin-bottom: 0.75rem; }
+    .ui-placa { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; }
+    .ui-btn-block { width: 100%; justify-content: center; }
+    .ui-segmented { display: inline-flex; border: 1px solid var(--ui-border); border-radius: 10px; overflow: hidden; }
+    .ui-segment {
+        margin: 0; padding: 0.6rem 1.6rem; cursor: pointer; font-weight: 600; color: #475569;
+        background: #fff; user-select: none; min-width: 80px; text-align: center;
+    }
+    .ui-segment + .ui-segment { border-left: 1px solid var(--ui-border); }
+    .ui-segment input { position: absolute; opacity: 0; pointer-events: none; }
+    .ui-segment.is-on { background: var(--ui-primary); color: #fff; }
+    .ui-res-empty { margin: 0; color: #059669; font-weight: 600; font-size: 0.9rem; }
+    @media (max-width: 520px) {
+        .ui-res-doc { grid-template-columns: 1fr; gap: 0; }
     }
     .ui-error-text {
         color: #ef4444;
@@ -1119,7 +1177,8 @@
         const respaldo = leer(clave) || { datos: {} };
         el.querySelectorAll('input, select, textarea').forEach(function (campo) {
             const modelo = Array.from(campo.attributes).find(function (a) { return a.name.indexOf('wire:model') === 0; });
-            if (modelo && campo.type !== 'file') {
+            // De un grupo de radios solo cuenta el marcado (si no, gana el último del grupo).
+            if (modelo && campo.type !== 'file' && !(campo.type === 'radio' && !campo.checked)) {
                 respaldo.datos[modelo.value] = campo.value;
             }
         });
