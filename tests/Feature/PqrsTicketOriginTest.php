@@ -116,8 +116,10 @@ class PqrsTicketOriginTest extends TestCase
         $this->assertSame('No registrado', $ticket->reporter_type_label);
     }
 
-    public function test_public_form_rejects_agency_or_unknown_reporter_types(): void
+    public function test_public_form_only_accepts_tenants_or_owners(): void
     {
+        // Terceros e inmobiliaria radican desde la intranet, no por el formulario público.
+        $this->publicRequestFromUnregistered(PqrsTicket::REPORTER_THIRD_PARTY)->assertHasErrors('reporter_type');
         $this->publicRequestFromUnregistered(PqrsTicket::REPORTER_AGENCY)->assertHasErrors('reporter_type');
         $this->publicRequestFromUnregistered('hacker')->assertHasErrors('reporter_type');
 

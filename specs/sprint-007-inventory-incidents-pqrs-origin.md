@@ -157,7 +157,7 @@ Servicio nuevo `App\Services\Inventarios\InventoryIncidentService` (o el método
 
 | Punto de entrada | `channel` | `reporter_type` |
 |---|---|---|
-| Formulario público (`Livewire\Pqrs\CreateForm`) | `public_form` | `tenant` si la cédula corresponde a un arrendatario registrado; si no, una pregunta **opcional** "¿Usted es…? Arrendatario / Propietario / Otro". Se mantiene la mínima fricción: un arrendatario registrado sigue sin digitar nada más. |
+| Formulario público (`Livewire\Pqrs\CreateForm`) | `public_form` | `tenant` si la cédula corresponde a un arrendatario registrado; si no, una pregunta **opcional** "¿Usted es…? Arrendatario / Propietario". El formulario público es solo para arrendatarios y propietarios; terceros e inmobiliaria radican desde la intranet (decisión 2026-12-04). Se mantiene la mínima fricción: un arrendatario registrado sigue sin digitar nada más. |
 | Radicación desde la intranet (`createFromStaff`) | Selector: `intranet` (default), `phone`, `whatsapp`, `email` | Selector obligatorio: Arrendatario / Propietario / Inmobiliaria / Tercero (+ relación si es tercero). |
 | Incidencia de inventario | `inventory` | `agency` |
 

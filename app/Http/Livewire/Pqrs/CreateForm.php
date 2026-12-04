@@ -53,7 +53,7 @@ class CreateForm extends Component
     public $reporter_name = '';
     public $reporter_phone = '';
     public $reporter_email = '';
-    /** "¿Usted es…?" (opcional, solo si no está registrado): tenant | owner | third_party. */
+    /** "¿Usted es…?" (opcional, solo si no está registrado): tenant | owner. */
     public $reporter_type = '';
 
     // Solicitud

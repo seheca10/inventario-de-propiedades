@@ -76,11 +76,13 @@ class PqrsTicket extends Model
         self::REPORTER_THIRD_PARTY => 'Tercero',
     ];
 
-    /** Respuestas posibles a "¿Usted es…?" en el formulario público (la inmobiliaria no radica por ahí). */
+    /**
+     * Respuestas posibles a "Usted es" en el formulario público: solo arrendatarios y
+     * propietarios. Terceros e inmobiliaria se radican desde la intranet.
+     */
     public const PUBLIC_REPORTER_TYPES = [
         self::REPORTER_TENANT,
         self::REPORTER_OWNER,
-        self::REPORTER_THIRD_PARTY,
     ];
 
     // Por dónde entró.
