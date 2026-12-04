@@ -1,7 +1,11 @@
 @component('mail::message')
-# Hola, {{ $ticket->owner?->name ?? 'Propietario' }}
+# Hola, {{ $ticket->payer_name ?? $ticket->cost_bearer_label }}
 
+@if ($ticket->tenant_pays)
+Hay una cotización pendiente de su aprobación. El costo de esta reparación está **a cargo del arrendatario**.
+@else
 Hay una cotización pendiente de su aprobación para el inmueble a su nombre.
+@endif
 
 ### Solicitud
 * **Radicado:** {{ $ticket->ticket_number }}
@@ -15,7 +19,7 @@ Hay una cotización pendiente de su aprobación para el inmueble a su nombre.
 
 {{ $quote->description }}
 
-@component('mail::button', ['url' => $quote->owner_review_url])
+@component('mail::button', ['url' => $quote->review_url])
 Revisar y aprobar o rechazar
 @endcomponent
 

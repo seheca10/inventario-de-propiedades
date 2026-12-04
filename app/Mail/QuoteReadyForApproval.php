@@ -2,35 +2,28 @@
 
 namespace App\Mail;
 
-use Illuminate\Contracts\Queue\ShouldQueue;
 use App\Models\PqrsTicket;
 use App\Models\TicketQuote;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class QuoteReadyForOwner extends Mailable
+/**
+ * Cotización lista para aprobar. Va a quien asume el costo del ticket
+ * (propietario o arrendatario), con el enlace secreto de la cotización.
+ */
+class QuoteReadyForApproval extends Mailable
 {
     use Queueable, SerializesModels;
 
-    /**
-     * Create a new message instance.
-     *
-     * @return void
-     */
     public function __construct(
         public readonly PqrsTicket $ticket,
         public readonly TicketQuote $quote,
     ) {}
 
-    /**
-     * Build the message.
-     *
-     * @return $this
-     */
     public function build()
     {
-        return $this->markdown('emails.pqrs.quote-owner')
+        return $this->markdown('emails.pqrs.quote-approval')
             ->subject('Cotización lista para revisión - ' . $this->ticket->ticket_number)
             ->with([
                 'ticket' => $this->ticket,

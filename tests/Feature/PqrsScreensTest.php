@@ -83,7 +83,7 @@ class PqrsScreensTest extends TestCase
 
             // El WhatsApp de cada acción se puede generar en cualquier estado.
             foreach (['default', 'validated', 'assigned_pending_accept', 'visitScheduled', 'scheduledContractor',
-                'quoted_owner', 'workScheduled', 'work_scheduled_confirmed', 'contractor_contact', 'completed', 'closed'] as $action) {
+                'quote_to_payer', 'quote_to_payer_reminder', 'workScheduled', 'work_scheduled_confirmed', 'contractor_contact', 'completed', 'closed'] as $action) {
                 $this->assertStringStartsWith('https://wa.me/57', $ticket->fresh()->getWhatsAppLink($action), "{$context}, acción {$action}");
             }
         }

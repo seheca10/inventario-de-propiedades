@@ -39,8 +39,8 @@ class TicketQuote extends Model
         parent::boot();
  
         // Genera el access_token una sola vez al crear la cotización.
-        // Este token es el que va en el email al propietario para
-        // aprobar/rechazar sin necesidad de login.
+        // Este token va en el correo a quien asume el costo (propietario o
+        // arrendatario) para aprobar/rechazar sin login. Se rota si cambia quien paga.
         static::creating(function (TicketQuote $quote) {
             $quote->access_token = Str::random(64);
             $quote->status       = $quote->status ?? 'pending';
@@ -81,10 +81,10 @@ class TicketQuote extends Model
     // -------------------------------------------------------------------------
  
     /**
-     * URL pública para que el propietario revise y apruebe la cotización.
+     * URL pública para que quien asume el costo revise y apruebe la cotización.
      * No requiere login — usa el access_token como autenticación.
      */
-    public function getOwnerReviewUrlAttribute(): string
+    public function getReviewUrlAttribute(): string
     {
         return route('pqrs.public.quote', $this->access_token);
     }

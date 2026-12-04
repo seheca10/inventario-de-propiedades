@@ -9,6 +9,7 @@ use App\Models\PqrsTicket;
 use App\Models\TicketAttachment;
 use App\Services\PqrsService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Acciones del operador sobre tickets PQRS. Cada acción valida su formulario y
@@ -139,5 +140,23 @@ class PqrsController extends Controller
 
         return redirect()->route('pqrs.show-admin', $ticket)
             ->with('success', "Ticket {$ticket->ticket_number} cancelado.");
+    }
+
+    /**
+     * Cambia quién asume el costo (y por tanto quién aprueba la cotización).
+     */
+    public function updateCostBearer(Request $request, PqrsTicket $ticket)
+    {
+        $data = $request->validate([
+            'cost_bearer' => ['required', Rule::in(array_keys(PqrsTicket::COST_BEARERS))],
+        ], [
+            'cost_bearer.required' => 'Indica quién asume el costo.',
+            'cost_bearer.in' => 'Indica quién asume el costo.',
+        ]);
+
+        $ticket = $this->pqrs->changeCostBearer($ticket, $data['cost_bearer'], $request->user());
+
+        return redirect()->route('pqrs.show-admin', $ticket)
+            ->with('success', "El costo del ticket {$ticket->ticket_number} queda a cargo del " . mb_strtolower($ticket->cost_bearer_label) . '.');
     }
 }

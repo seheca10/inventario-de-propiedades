@@ -50,6 +50,12 @@ class PqrsWorkflow
     public const ACTOR_CONTRACTOR = 'contractor';
     public const ACTOR_TENANT = 'tenant';
     public const ACTOR_OWNER = 'owner';
+    /**
+     * Quien asume el costo (`pqrs_tickets.cost_bearer`): el propietario o el
+     * arrendatario. Se resuelve al aplicar el paso, así que en la bitácora queda
+     * el actor real (owner | tenant), nunca "payer".
+     */
+    public const ACTOR_PAYER = 'payer';
 
     /**
      * paso => [desde, hacia, actor, descripción para la bitácora].
@@ -103,14 +109,14 @@ class PqrsWorkflow
         'approve_quote' => [
             'from' => [self::QUOTED],
             'to' => self::APPROVED,
-            'actor' => self::ACTOR_OWNER,
-            'label' => 'El propietario aprobó la cotización.',
+            'actor' => self::ACTOR_PAYER,
+            'label' => 'El {payer} aprobó la cotización.',
         ],
         'reject_quote' => [
             'from' => [self::QUOTED],
             'to' => self::REJECTED,
-            'actor' => self::ACTOR_OWNER,
-            'label' => 'El propietario rechazó la cotización.',
+            'actor' => self::ACTOR_PAYER,
+            'label' => 'El {payer} rechazó la cotización.',
         ],
         'request_requote' => [
             'from' => [self::REJECTED],
@@ -192,7 +198,7 @@ class PqrsWorkflow
         return array_values(array_filter(
             array_keys(self::TRANSITIONS),
             fn (string $transition) => $this->can($ticket, $transition)
-                && ($actor === null || self::TRANSITIONS[$transition]['actor'] === $actor)
+                && ($actor === null || $this->actorFor($ticket, $transition) === $actor)
         ));
     }
 
@@ -248,16 +254,41 @@ class PqrsWorkflow
                 'ticket_id' => $ticket->id,
                 'user_id' => $user?->id,
                 'event_type' => $transition,
-                'description' => $definition['label'],
+                'description' => $this->labelFor($ticket, $transition),
                 'old_values' => ['status' => $fromStatus],
                 'new_values' => ['status' => $definition['to']] + $context,
                 'metadata' => [],
-                'source' => $definition['actor'],
+                'source' => $this->actorFor($ticket, $transition),
                 'ip_address' => request()?->ip(),
                 'user_agent' => request()?->userAgent(),
             ]);
 
             return $ticket;
         });
+    }
+
+    /**
+     * Actor real de un paso. Los pasos de "quien paga" se resuelven con el
+     * responsable del costo del ticket.
+     */
+    public function actorFor(PqrsTicket $ticket, string $transition): string
+    {
+        $actor = self::TRANSITIONS[$transition]['actor'];
+
+        if ($actor !== self::ACTOR_PAYER) {
+            return $actor;
+        }
+
+        return $ticket->cost_bearer === PqrsTicket::COST_BEARER_TENANT ? self::ACTOR_TENANT : self::ACTOR_OWNER;
+    }
+
+    /** Texto del paso para la bitácora, con el responsable del costo cuando aplica. */
+    public function labelFor(PqrsTicket $ticket, string $transition): string
+    {
+        return str_replace(
+            '{payer}',
+            mb_strtolower($ticket->cost_bearer_label),
+            self::TRANSITIONS[$transition]['label']
+        );
     }
 }

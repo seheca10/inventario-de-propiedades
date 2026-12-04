@@ -157,7 +157,8 @@ class ContractorController extends Controller
             'pdf' => $request->file('pdf_path'),
         ], $request->user());
 
-        return redirect()->route('contractors.admin')->with('success', 'Cotización enviada al propietario para su aprobación.');
+        return redirect()->route('contractors.admin')
+            ->with('success', 'Cotización enviada al ' . mb_strtolower($ticket->cost_bearer_label) . ' para su aprobación.');
     }
 
     public function startWork(Request $request, PqrsTicket $ticket)

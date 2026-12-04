@@ -312,9 +312,24 @@
                                         </p>
                                     @else
                                         <p class="small mb-0">
-                                            El propietario rechazó el presupuesto. El operativo se pondrá en contacto.
+                                            {{ $ticket->tenant_pays ? 'Rechazaste el presupuesto.' : 'El propietario rechazó el presupuesto.' }} El operativo se pondrá en contacto.
                                         </p>
                                     @endif
+                                </div>
+
+                            {{-- QUOTED y el costo es del arrendatario: él aprueba la cotización --}}
+                            @elseif($ticket->status === 'quoted' && $ticket->tenant_pays && ($pendingQuote = $ticket->quotes()->where('status', 'pending')->latest('id')->first()))
+                                <div class="alert alert-warning border-0 shadow-sm">
+                                    <h6 class="font-weight-bold mb-1">
+                                        <i class="fas fa-file-invoice-dollar mr-2"></i>Cotización pendiente de tu aprobación
+                                    </h6>
+                                    <p class="small mb-2">
+                                        El costo de esta reparación está a tu cargo. Total:
+                                        <strong>$ {{ number_format($pendingQuote->total_amount, 0, ',', '.') }} COP</strong>.
+                                    </p>
+                                    <a href="{{ $pendingQuote->review_url }}" class="btn btn-sm btn-primary">
+                                        Revisar y aprobar o rechazar
+                                    </a>
                                 </div>
 
                             {{-- WORK SCHEDULED — mostrar fecha del trabajo --}}

@@ -209,26 +209,27 @@
     <div class="action-banner banner-warning">
         <div class="ab-icon"><i class="fas fa-file-invoice-dollar"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Cotización generada — Enviar al propietario para aprobación</p>
+            @php $pagador = mb_strtolower($ticket->cost_bearer_label); @endphp
+            <p class="ab-title">Cotización generada — Enviar al {{ $pagador }} para aprobación</p>
             <p class="ab-desc">
-                @if($ticket->owner)
-                    Envía el presupuesto a <strong>{{ $ticket->owner->name }}</strong> para que lo apruebe o rechace.
+                @if($ticket->payer_name)
+                    El costo está a cargo del {{ $pagador }}: envía el presupuesto a <strong>{{ $ticket->payer_name }}</strong> para que lo apruebe o rechace.
                 @else
-                    <span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i>Sin propietario vinculado — vincúlalo primero.</span>
+                    <span class="text-danger"><i class="fas fa-exclamation-circle mr-1"></i>Sin {{ $pagador }} vinculado — vincúlalo primero.</span>
                 @endif
             </p>
         </div>
         <div class="ab-actions">
-            @if($ticket->owner)
-                <a href="{{ $ticket->getWhatsAppLink('quoted_owner') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
-                    <i class="fab fa-whatsapp mr-1"></i> Enviar al propietario
+            @if($ticket->payer_name)
+                <a href="{{ $ticket->getWhatsAppLink('quote_to_payer') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
+                    <i class="fab fa-whatsapp mr-1"></i> Enviar al {{ $pagador }}
                 </a>
-                <a href="{{ $ticket->getWhatsAppLink('quoted_owner_reminder') }}" target="_blank" class="ab-btn ab-btn-secondary">
+                <a href="{{ $ticket->getWhatsAppLink('quote_to_payer_reminder') }}" target="_blank" class="ab-btn ab-btn-secondary">
                     <i class="fas fa-redo mr-1"></i> Recordatorio
                 </a>
             @else
                 <button class="ab-btn ab-btn-warning" data-toggle="modal" data-target="#modalValidateTicket">
-                    <i class="fas fa-user-plus mr-1"></i> Vincular propietario
+                    <i class="fas fa-user-plus mr-1"></i> Vincular {{ $pagador }}
                 </button>
             @endif
         </div>
@@ -242,7 +243,7 @@
     <div class="action-banner banner-success">
         <div class="ab-icon"><i class="fas fa-thumbs-up"></i></div>
         <div class="ab-body">
-            <p class="ab-title">¡Presupuesto aprobado por el propietario!</p>
+            <p class="ab-title">¡Presupuesto aprobado por el {{ mb_strtolower($ticket->cost_bearer_label) }}!</p>
             <p class="ab-desc">Notifica al técnico la aprobación y habilita la agenda para el trabajo de reparación.</p>
         </div>
         <div class="ab-actions">
@@ -263,7 +264,7 @@
     <div class="action-banner banner-danger">
         <div class="ab-icon"><i class="fas fa-times-circle"></i></div>
         <div class="ab-body">
-            <p class="ab-title">Cotización rechazada por el propietario</p>
+            <p class="ab-title">Cotización rechazada por el {{ mb_strtolower($ticket->cost_bearer_label) }}</p>
             <p class="ab-desc">Motivo: <em>{{ $ticket->rejected_quote?->rejection_reason ?? 'No especificado' }}</em>. Decide cómo continuar: pedir una nueva cotización al mismo técnico, reasignar a otro o cancelar el ticket.</p>
         </div>
         <div class="ab-actions">
@@ -466,7 +467,22 @@
                     </div>
                     <div class="info-item">
                         <label>Costo a cargo de</label>
-                        <span class="text-white"><i class="fas fa-hand-holding-usd text-warning mr-1"></i>{{ $ticket->cost_bearer_label }}</span>
+                        @if (auth()->user()->can('tickets.manage') && $ticket->cost_bearer_editable)
+                            <form action="{{ route('pqrs.cost-bearer', $ticket) }}" method="POST" class="d-flex align-items-center"
+                                  onsubmit="return confirm('¿Cambiar quién asume el costo? Quien pague es quien aprueba la cotización.');">
+                                @csrf
+                                @method('PATCH')
+                                <i class="fas fa-hand-holding-usd text-warning mr-1"></i>
+                                <select name="cost_bearer" class="form-control form-control-sm w-auto" aria-label="Costo a cargo de" onchange="this.form.requestSubmit()">
+                                    @foreach (\App\Models\PqrsTicket::COST_BEARERS as $value => $label)
+                                        <option value="{{ $value }}" @selected($ticket->cost_bearer === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
+                            <small class="d-block text-muted">Quien paga aprueba la cotización.</small>
+                        @else
+                            <span class="text-white"><i class="fas fa-hand-holding-usd text-warning mr-1"></i>{{ $ticket->cost_bearer_label }}</span>
+                        @endif
                     </div>
                     {{-- <div class="info-item">
                         <label>Contrato</label>

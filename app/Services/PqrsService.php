@@ -6,7 +6,7 @@ use App\Exceptions\InvalidPqrsTransition;
 use App\Mail\AssignmentPqrsTicket;
 use App\Mail\GenerateTicketQuote;
 use App\Mail\PqrsTicketCreated;
-use App\Mail\QuoteReadyForOwner;
+use App\Mail\QuoteReadyForApproval;
 use App\Models\Apartment;
 use App\Models\Contractor;
 use App\Models\PqrsTicket;
@@ -26,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -374,11 +375,81 @@ class PqrsService
             $ticket->currentAssignment?->update(['status' => 'quoted']);
         });
 
-        $ticket->loadMissing('owner');
-        $this->notify($ticket->owner?->email, new QuoteReadyForOwner($ticket, $quote));
-        $this->notify($ticket->contact_email, new GenerateTicketQuote($ticket, $quote));
+        $ticket->loadMissing(['owner', 'tenant']);
+        $this->notify($ticket->payer_email, new QuoteReadyForApproval($ticket, $quote));
+
+        // Si paga el propietario, el arrendatario solo recibe el aviso; si paga el
+        // arrendatario, ya recibió la cotización para aprobarla.
+        if (! $ticket->tenant_pays) {
+            $this->notify($ticket->contact_email, new GenerateTicketQuote($ticket, $quote));
+        }
 
         return $quote;
+    }
+
+    /**
+     * Cambia quién asume el costo (propietario ↔ arrendatario). Solo con el ticket
+     * abierto y sin cotización aprobada. Si hay una cotización esperando
+     * aprobación, se le cambia el enlace (el anterior deja de servir) y se envía
+     * al nuevo responsable.
+     *
+     * No es un cambio de estado, así que no pasa por PqrsWorkflow, pero queda en
+     * la bitácora del ticket.
+     */
+    public function changeCostBearer(PqrsTicket $ticket, string $costBearer, User $user): PqrsTicket
+    {
+        if (! array_key_exists($costBearer, PqrsTicket::COST_BEARERS)) {
+            throw new InvalidPqrsTransition('Responsable del costo no válido.');
+        }
+
+        $pendingQuote = null;
+
+        $ticket = DB::transaction(function () use ($ticket, $costBearer, $user, &$pendingQuote) {
+            $ticket = PqrsTicket::whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $ticket->cost_bearer_editable) {
+                throw new InvalidPqrsTransition('No se puede cambiar quién asume el costo: el ticket está cerrado o ya tiene una cotización aprobada.');
+            }
+
+            $previous = $ticket->cost_bearer;
+
+            if ($previous === $costBearer) {
+                return $ticket;
+            }
+
+            $ticket->update(['cost_bearer' => $costBearer]);
+
+            if ($ticket->status === PqrsWorkflow::QUOTED) {
+                $pendingQuote = $ticket->quotes()->where('status', 'pending')->latest('id')->first();
+                $pendingQuote?->update(['access_token' => Str::random(64)]);
+            }
+
+            PqrstLog::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'event_type' => 'cost_bearer_changed',
+                'description' => sprintf(
+                    'El operador cambió quién asume el costo: de %s a %s.',
+                    mb_strtolower(PqrsTicket::COST_BEARERS[$previous] ?? $previous),
+                    mb_strtolower(PqrsTicket::COST_BEARERS[$costBearer])
+                ) . ($pendingQuote ? ' La cotización pendiente se envió al nuevo responsable.' : ''),
+                'old_values' => ['cost_bearer' => $previous],
+                'new_values' => ['cost_bearer' => $costBearer],
+                'metadata' => $pendingQuote ? ['quote_id' => $pendingQuote->id] : [],
+                'source' => PqrsWorkflow::ACTOR_OPERATOR,
+                'ip_address' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            return $ticket;
+        });
+
+        if ($pendingQuote) {
+            $ticket->loadMissing(['owner', 'tenant']);
+            $this->notify($ticket->payer_email, new QuoteReadyForApproval($ticket, $pendingQuote->fresh()));
+        }
+
+        return $ticket;
     }
 
     public function startWork(PqrsTicket $ticket, User $user): PqrsTicket

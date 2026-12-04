@@ -130,6 +130,7 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
         Route::post('pqrs/requote/{ticket}', [PqrsController::class, 'requestRequote'])->name('pqrs.requote');
         Route::post('pqrs/ticket/close/{ticket}', [PqrsController::class, 'closeTicket'])->name('pqrs.close');
         Route::post('pqrs/ticket/cancel/{ticket}', [PqrsController::class, 'cancelTicket'])->name('pqrs.cancel');
+        Route::patch('pqrs/ticket/cost-bearer/{ticket}', [PqrsController::class, 'updateCostBearer'])->name('pqrs.cost-bearer');
         // Fotos del daño que el arrendatario envió por otro medio (p. ej. WhatsApp).
         Route::post('pqrs/ticket/photos/{ticket}', [PqrsController::class, 'addPhotos'])->name('pqrs.photos');
     });

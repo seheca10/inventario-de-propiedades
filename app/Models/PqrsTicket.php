@@ -138,6 +138,36 @@ class PqrsTicket extends Model
         return self::COST_BEARERS[$this->cost_bearer] ?? self::COST_BEARERS[self::COST_BEARER_OWNER];
     }
 
+    public function getTenantPaysAttribute(): bool
+    {
+        return $this->cost_bearer === self::COST_BEARER_TENANT;
+    }
+
+    /** Quien aprueba la cotización: el responsable del costo. */
+    public function getPayerNameAttribute(): ?string
+    {
+        return $this->tenant_pays ? $this->contact_name : $this->owner?->name;
+    }
+
+    public function getPayerEmailAttribute(): ?string
+    {
+        return $this->tenant_pays ? $this->contact_email : $this->owner?->email;
+    }
+
+    public function getPayerPhoneAttribute(): ?string
+    {
+        return $this->tenant_pays ? $this->contact_phone : $this->owner?->phone;
+    }
+
+    /**
+     * El responsable del costo se puede cambiar mientras el ticket siga abierto
+     * y ninguna cotización haya sido aprobada.
+     */
+    public function getCostBearerEditableAttribute(): bool
+    {
+        return $this->is_open && ! $this->quotes()->where('status', 'approved')->exists();
+    }
+
     public function condominio(): BelongsTo
     {
         return $this->belongsTo(Condominio::class);
@@ -278,7 +308,8 @@ class PqrsTicket extends Model
             'default', 'scheduled', 'work_scheduled_chosen', 'diagnosed',
             'quoted_notify_agency', 'approved', 'rejected', 'work_reported', 'finished',
         ];
-        $ownerActions = ['quoted_owner', 'quoted_owner_reminder'];
+        // La cotización va a quien asume el costo (propietario o arrendatario).
+        $payerActions = ['quote_to_payer', 'quote_to_payer_reminder'];
         $contractorActions = [
             'assigned_pending_accept', 'scheduledContractor', 'work_scheduled_tenant_choice',
             'work_scheduled_confirmed', 'approvedContractor', 'quoted_pending_reminder', 'contractor_contact',
@@ -286,7 +317,7 @@ class PqrsTicket extends Model
 
         $phoneClean = match (true) {
             in_array($actionType, $agencyActions, true) => $this->formatPhone($agencyPhone),
-            in_array($actionType, $ownerActions, true) => $this->formatPhone($this->owner?->phone ?? ''),
+            in_array($actionType, $payerActions, true) => $this->formatPhone($this->payer_phone ?? ''),
             in_array($actionType, $contractorActions, true) => $this->formatPhone($this->current_contractor?->phone ?? ''),
             default => $this->formatPhone($this->contact_phone ?? ''),
         };
@@ -307,7 +338,7 @@ class PqrsTicket extends Model
         $motivo = $this->issue_type ?? $this->category ?? 'Requerimiento técnico';
         $arrendatario = $this->contact_name ?? 'arrendatario';
         $contratista = $this->current_contractor?->name ?? 'contratista';
-        $propietario = $this->owner?->name ?? 'propietario';
+        $pagador = $this->payer_name ?? mb_strtolower($this->cost_bearer_label);
         $inmueble = $this->contract_number
             ? "del contrato *{$this->contract_number}*"
             : 'reportado';
@@ -327,8 +358,8 @@ class PqrsTicket extends Model
             'quoted_pending_reminder' => "Hola *{$contratista}*, tienes pendiente la cotización del radicado *{$this->ticket_number}*: \n{$urlContratista}",
             'contractor_contact' => "Hola *{$contratista}*, te escribimos de *{$agencyName}* por el radicado *{$this->ticket_number}* ({$motivo}).",
             'quoted_notify_agency' => "Hola *{$agencyName}*, he cargado la cotización para el radicado *{$this->ticket_number}*.",
-            'quoted_owner' => "Hola *{$propietario}*, revise la cotización del radicado *{$this->ticket_number}* ({$motivo}) aquí: \n{$urlCotizacion}",
-            'quoted_owner_reminder' => "Hola *{$propietario}*, recordatorio de cotización pendiente del ticket *{$this->ticket_number}*: \n{$urlCotizacion}",
+            'quote_to_payer' => "Hola *{$pagador}*, revise la cotización del radicado *{$this->ticket_number}* ({$motivo}) aquí: \n{$urlCotizacion}",
+            'quote_to_payer_reminder' => "Hola *{$pagador}*, recordatorio de cotización pendiente del ticket *{$this->ticket_number}*: \n{$urlCotizacion}",
             'approved' => "Hola *{$agencyName}*, he aprobado la cotización del radicado *{$this->ticket_number}*.",
             'rejected' => "Hola *{$agencyName}*, he rechazado el presupuesto del radicado *{$this->ticket_number}*.",
             'approvedContractor' => "Hola *{$contratista}*, el presupuesto de *{$this->ticket_number}* fue *aprobado*. Pronto se agendará la fecha del trabajo.",

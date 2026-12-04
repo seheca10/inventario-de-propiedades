@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Http\Livewire\Pqrs\CreateForm;
 use App\Http\Livewire\Pqrs\Modals\ValidateTicketModal;
 use App\Mail\PqrsTicketCreated;
-use App\Mail\QuoteReadyForOwner;
+use App\Mail\QuoteReadyForApproval;
 use App\Models\Apartment;
 use App\Models\Condominio;
 use App\Models\Contractor;
@@ -112,7 +112,7 @@ class PqrsLifecycleTest extends TestCase
         $quote = $ticket->quotes()->latest('id')->first();
         $this->assertSame(PqrsWorkflow::QUOTED, $ticket->fresh()->status);
         $this->assertEquals(125000 + (float) \App\Models\SystemSetting::get('quote_administrative_fee', 0), (float) $quote->total_amount);
-        Mail::assertSent(QuoteReadyForOwner::class, fn ($mail) => $mail->hasTo('owner@cartagenanorte.test'));
+        Mail::assertSent(QuoteReadyForApproval::class, fn ($mail) => $mail->hasTo('owner@cartagenanorte.test'));
 
         // 9. El propietario aprueba con el token de la cotización (sin login).
         auth()->logout();
