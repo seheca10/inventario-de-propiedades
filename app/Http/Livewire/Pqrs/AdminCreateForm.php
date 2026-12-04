@@ -5,9 +5,11 @@ namespace App\Http\Livewire\Pqrs;
 use App\Exceptions\InvalidPqrsTransition;
 use App\Models\Apartment;
 use App\Models\Owner;
+use App\Models\PqrsTicket;
 use App\Models\Tenant;
 use App\Services\PqrsService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 /**
@@ -28,6 +30,12 @@ class AdminCreateForm extends Component
     public $issue_type = '';
     public $description = '';
     public $priority = 'medium';
+
+    // Origen: quién reporta y por dónde llegó el reporte.
+    public $reporter_type = PqrsTicket::REPORTER_TENANT;
+    public $reporter_relationship = '';
+    public $channel = PqrsTicket::CHANNEL_INTRANET;
+
     public $owner_id = '';
     public $issue_property = '';
 
@@ -81,6 +89,9 @@ class AdminCreateForm extends Component
             'issue_type' => 'required|string|max:100',
             'description' => 'nullable|string|max:1000',
             'priority' => 'required|in:low,medium,high,critical',
+            'reporter_type' => ['required', Rule::in(array_keys(PqrsTicket::REPORTER_TYPES))],
+            'reporter_relationship' => ['nullable', 'required_if:reporter_type,' . PqrsTicket::REPORTER_THIRD_PARTY, 'string', 'max:255'],
+            'channel' => ['required', Rule::in(PqrsTicket::STAFF_CHANNELS)],
             'owner_id' => 'required|exists:owners,id',
             'issue_property' => 'required|exists:apartments,id',
         ];
@@ -122,6 +133,9 @@ class AdminCreateForm extends Component
                     'issue_type' => $data['issue_type'],
                     'priority' => $data['priority'],
                     'description' => $data['description'] ?? null,
+                    'reporter_type' => $data['reporter_type'],
+                    'reporter_relationship' => $data['reporter_relationship'] ?? null,
+                    'channel' => $data['channel'],
                 ], auth()->user());
             });
         } catch (InvalidPqrsTransition $exception) {
@@ -149,6 +163,8 @@ class AdminCreateForm extends Component
 
         return view('livewire.pqrs.admin-create-form', [
             'categories' => array_keys($categories),
+            'reporterTypes' => PqrsTicket::REPORTER_TYPES,
+            'channels' => array_intersect_key(PqrsTicket::CHANNELS, array_flip(PqrsTicket::STAFF_CHANNELS)),
             'issue_types' => $categories[$this->category] ?? [],
             'owners' => Owner::orderBy('name')->get(['id', 'name']),
             'issue_properties' => $this->owner_id

@@ -451,6 +451,23 @@
                             <span class="text-danger small"><i class="fas fa-exclamation-circle mr-1"></i>Sin vincular</span>
                         @endif
                     </div>
+                    <div class="info-item">
+                        <label>Reportado por</label>
+                        <span class="text-white">
+                            <i class="fas fa-bullhorn text-info mr-1"></i>{{ $ticket->reporter_type_label }}
+                            @if ($ticket->reporter_relationship)
+                                <small class="d-block text-muted">{{ $ticket->reporter_relationship }}</small>
+                            @endif
+                        </span>
+                    </div>
+                    <div class="info-item">
+                        <label>Canal</label>
+                        <span class="text-white"><i class="fas fa-inbox text-info mr-1"></i>{{ $ticket->channel_label }}</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Costo a cargo de</label>
+                        <span class="text-white"><i class="fas fa-hand-holding-usd text-warning mr-1"></i>{{ $ticket->cost_bearer_label }}</span>
+                    </div>
                     {{-- <div class="info-item">
                         <label>Contrato</label>
                         @if($ticket->contract_number)

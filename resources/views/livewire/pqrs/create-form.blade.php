@@ -113,6 +113,23 @@
                         </div>
                     @endif
 
+                    {{-- Quién reporta: opcional y solo si la cédula no está registrada (un arrendatario registrado no responde nada) --}}
+                    @unless ($tenantId)
+                        <div>
+                            <p class="{{ $labelClass }}">Usted es <span class="normal-case font-normal text-gray-400">(opcional)</span></p>
+                            <div class="grid grid-cols-3 gap-2">
+                                @foreach (['tenant' => 'Arrendatario', 'owner' => 'Propietario', 'third_party' => 'Otro'] as $valor => $etiqueta)
+                                    <button type="button" wire:click="$set('reporter_type', '{{ $reporter_type === $valor ? '' : $valor }}')"
+                                            class="py-2.5 px-2 rounded-xl border text-sm font-semibold transition-colors cursor-pointer {{ $reporter_type === $valor ? 'bg-[#002855] border-[#002855] text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-blue-500' }}"
+                                            aria-pressed="{{ $reporter_type === $valor ? 'true' : 'false' }}">
+                                        {{ $etiqueta }}
+                                    </button>
+                                @endforeach
+                            </div>
+                            @error('reporter_type') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+                        </div>
+                    @endunless
+
                     {{-- Qué pasó --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>

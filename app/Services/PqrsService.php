@@ -56,7 +56,10 @@ class PqrsService
      * @param  array{reporter_name:string, reporter_document:string, reporter_email:?string,
      *               reporter_phone:string, category:string, issue_type:string, description?:string,
      *               condominio_id?:int, reported_block?:string, reported_unit?:string,
-     *               fotos?:array<int, UploadedFile>}  $data
+     *               reporter_type?:?string, fotos?:array<int, UploadedFile>}  $data
+     *
+     * `reporter_type`: si la cédula es de un arrendatario registrado siempre es
+     * "tenant"; si no, es lo que la persona haya respondido (opcional).
      */
     public function createFromTenant(array $data): PqrsTicket
     {
@@ -67,6 +70,8 @@ class PqrsService
 
             $ticket = PqrsTicket::create([
                 'source' => PqrsTicket::SOURCE_TENANT,
+                'channel' => PqrsTicket::CHANNEL_PUBLIC_FORM,
+                'reporter_type' => $this->publicReporterType($tenant, $data['reporter_type'] ?? null),
                 'category' => $data['category'],
                 'issue_type' => $data['issue_type'],
                 'description' => $data['description'] ?? null,
@@ -104,7 +109,8 @@ class PqrsService
      * apartamento, así que el ticket nace validado.
      *
      * @param  array{tenant_id:int, apartment_id:int, category:string, issue_type:string,
-     *               priority:string, description?:string, contract_number?:string}  $data
+     *               priority:string, description?:string, contract_number?:string,
+     *               reporter_type:string, reporter_relationship?:?string, channel?:string}  $data
      */
     public function createFromStaff(array $data, User $user): PqrsTicket
     {
@@ -116,6 +122,11 @@ class PqrsService
 
             $ticket = PqrsTicket::create([
                 'source' => PqrsTicket::SOURCE_STAFF,
+                'channel' => $data['channel'] ?? PqrsTicket::CHANNEL_INTRANET,
+                'reporter_type' => $data['reporter_type'],
+                'reporter_relationship' => $data['reporter_type'] === PqrsTicket::REPORTER_THIRD_PARTY
+                    ? ($data['reporter_relationship'] ?? null)
+                    : null,
                 'created_by' => $user->id,
                 'category' => $data['category'],
                 'issue_type' => $data['issue_type'],
@@ -444,6 +455,19 @@ class PqrsService
         return [$apartments->count() === 1 ? $apartments->first() : null, $tenant];
     }
 
+    /**
+     * Quién reporta en el formulario público: un arrendatario registrado siempre es
+     * "tenant"; si no, la respuesta opcional de la persona (o null si no respondió).
+     */
+    private function publicReporterType(?Tenant $tenant, ?string $answer): ?string
+    {
+        if ($tenant) {
+            return PqrsTicket::REPORTER_TENANT;
+        }
+
+        return in_array($answer, PqrsTicket::PUBLIC_REPORTER_TYPES, true) ? $answer : null;
+    }
+
     private function findApartment(int $condominioId, string $block, string $unit): ?Apartment
     {
         return Apartment::where('condominio_id', $condominioId)
@@ -490,7 +514,13 @@ class PqrsService
             'event_type' => 'created',
             'description' => $description,
             'old_values' => [],
-            'new_values' => ['status' => PqrsWorkflow::CREATED, 'source' => $ticket->source],
+            'new_values' => [
+                'status' => PqrsWorkflow::CREATED,
+                'source' => $ticket->source,
+                'channel' => $ticket->channel,
+                'reporter_type' => $ticket->reporter_type,
+                'cost_bearer' => $ticket->cost_bearer,
+            ],
             'metadata' => [],
             'source' => $user ? PqrsWorkflow::ACTOR_OPERATOR : PqrsWorkflow::ACTOR_TENANT,
             'ip_address' => request()?->ip(),

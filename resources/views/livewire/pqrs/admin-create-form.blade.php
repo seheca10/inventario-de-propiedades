@@ -115,6 +115,49 @@
 
                 <hr>
 
+                {{-- ORIGEN: QUIÉN REPORTA Y POR DÓNDE LLEGÓ --}}
+                <div class="form-row">
+                    <div class="form-group col-md-6">
+                        <label for="reporter_type" class="small font-weight-bold text-uppercase">
+                            ¿Quién reporta? <span class="text-danger">*</span>
+                        </label>
+                        <select id="reporter_type" class="form-control @error('reporter_type') is-invalid @enderror" wire:model.live="reporter_type">
+                            @foreach ($reporterTypes as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('reporter_type')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label for="channel" class="small font-weight-bold text-uppercase">
+                            ¿Por dónde llegó? <span class="text-danger">*</span>
+                        </label>
+                        <select id="channel" class="form-control @error('channel') is-invalid @enderror" wire:model="channel">
+                            @foreach ($channels as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('channel')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                @if ($reporter_type === \App\Models\PqrsTicket::REPORTER_THIRD_PARTY)
+                    <div class="form-group">
+                        <label for="reporter_relationship" class="small font-weight-bold text-uppercase">
+                            ¿Quién es? <span class="text-danger">*</span>
+                        </label>
+                        <input id="reporter_relationship" type="text" class="form-control @error('reporter_relationship') is-invalid @enderror" wire:model="reporter_relationship" placeholder="Ej. Administración del conjunto, vecino del 502">
+                        @error('reporter_relationship')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                @endif
+
                 {{-- CATEGORÍA Y TIPO DE PROBLEMA --}}
                 <div class="form-row">
                     <div class="form-group col-md-6">

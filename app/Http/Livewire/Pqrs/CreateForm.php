@@ -2,9 +2,11 @@
 
 namespace App\Http\Livewire\Pqrs;
 
+use App\Models\PqrsTicket;
 use App\Models\Tenant;
 use App\Services\PqrsService;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -51,6 +53,8 @@ class CreateForm extends Component
     public $reporter_name = '';
     public $reporter_phone = '';
     public $reporter_email = '';
+    /** "¿Usted es…?" (opcional, solo si no está registrado): tenant | owner | third_party. */
+    public $reporter_type = '';
 
     // Solicitud
     public $category = '';
@@ -169,6 +173,7 @@ class CreateForm extends Component
             'category' => $data['category'],
             'issue_type' => $data['issue_type'],
             'description' => $data['description'] ?? null,
+            'reporter_type' => $tenant ? null : (($data['reporter_type'] ?? null) ?: null),
             'fotos' => $this->fotos,
         ]);
 
@@ -191,6 +196,7 @@ class CreateForm extends Component
         if (! $tenant) {
             $reglas['reporter_name'] = 'required|string|max:255';
             $reglas['reporter_email'] = 'nullable|email|max:255';
+            $reglas['reporter_type'] = ['nullable', Rule::in(PqrsTicket::PUBLIC_REPORTER_TYPES)];
         }
 
         if (! $this->telefonoDe($tenant)) {

@@ -254,6 +254,10 @@
 
                             <td class="align-middle font-weight-bold">
                                 {{ $ticket->ticket_number }}
+                                <br>
+                                <small class="text-muted font-weight-normal" title="Quién reporta · canal">
+                                    {{ $ticket->reporter_type_label }} · {{ $ticket->channel_label }}
+                                </small>
                             </td>
 
                             <td class="align-middle">

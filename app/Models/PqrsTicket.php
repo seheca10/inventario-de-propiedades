@@ -25,6 +25,10 @@ class PqrsTicket extends Model
         'issue_type',
         'priority',
         'source',
+        'reporter_type',
+        'reporter_relationship',
+        'channel',
+        'cost_bearer',
         'created_by',
         'contract_number',
         'owner_id',
@@ -51,8 +55,86 @@ class PqrsTicket extends Model
         'cancelled_at' => 'datetime',
     ];
 
+    /**
+     * @deprecated Desde el sprint 7 el origen se guarda en `reporter_type` + `channel`.
+     *             `source` se sigue escribiendo por compatibilidad con datos y vistas existentes.
+     */
     public const SOURCE_TENANT = 'tenant';
+    /** @deprecated Ver SOURCE_TENANT. */
     public const SOURCE_STAFF = 'staff';
+
+    // Quién reporta.
+    public const REPORTER_TENANT = 'tenant';
+    public const REPORTER_OWNER = 'owner';
+    public const REPORTER_AGENCY = 'agency';
+    public const REPORTER_THIRD_PARTY = 'third_party';
+
+    public const REPORTER_TYPES = [
+        self::REPORTER_TENANT => 'Arrendatario',
+        self::REPORTER_OWNER => 'Propietario',
+        self::REPORTER_AGENCY => 'Inmobiliaria',
+        self::REPORTER_THIRD_PARTY => 'Tercero',
+    ];
+
+    /** Respuestas posibles a "¿Usted es…?" en el formulario público (la inmobiliaria no radica por ahí). */
+    public const PUBLIC_REPORTER_TYPES = [
+        self::REPORTER_TENANT,
+        self::REPORTER_OWNER,
+        self::REPORTER_THIRD_PARTY,
+    ];
+
+    // Por dónde entró.
+    public const CHANNEL_PUBLIC_FORM = 'public_form';
+    public const CHANNEL_INTRANET = 'intranet';
+    public const CHANNEL_INVENTORY = 'inventory';
+    public const CHANNEL_PHONE = 'phone';
+    public const CHANNEL_WHATSAPP = 'whatsapp';
+    public const CHANNEL_EMAIL = 'email';
+
+    public const CHANNELS = [
+        self::CHANNEL_PUBLIC_FORM => 'Formulario público',
+        self::CHANNEL_INTRANET => 'Intranet',
+        self::CHANNEL_INVENTORY => 'Inventario',
+        self::CHANNEL_PHONE => 'Llamada telefónica',
+        self::CHANNEL_WHATSAPP => 'WhatsApp',
+        self::CHANNEL_EMAIL => 'Correo electrónico',
+    ];
+
+    /** Canales que el operador puede elegir al radicar desde la intranet. */
+    public const STAFF_CHANNELS = [
+        self::CHANNEL_INTRANET,
+        self::CHANNEL_PHONE,
+        self::CHANNEL_WHATSAPP,
+        self::CHANNEL_EMAIL,
+    ];
+
+    // Quién asume el costo de la reparación.
+    public const COST_BEARER_OWNER = 'owner';
+    public const COST_BEARER_TENANT = 'tenant';
+
+    public const COST_BEARERS = [
+        self::COST_BEARER_OWNER => 'Propietario',
+        self::COST_BEARER_TENANT => 'Arrendatario',
+    ];
+
+    protected $attributes = [
+        'cost_bearer' => self::COST_BEARER_OWNER,
+    ];
+
+    public function getReporterTypeLabelAttribute(): string
+    {
+        return self::REPORTER_TYPES[$this->reporter_type] ?? 'No registrado';
+    }
+
+    public function getChannelLabelAttribute(): string
+    {
+        return self::CHANNELS[$this->channel] ?? 'No registrado';
+    }
+
+    public function getCostBearerLabelAttribute(): string
+    {
+        return self::COST_BEARERS[$this->cost_bearer] ?? self::COST_BEARERS[self::COST_BEARER_OWNER];
+    }
 
     public function condominio(): BelongsTo
     {
