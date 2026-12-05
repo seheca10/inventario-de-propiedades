@@ -8,6 +8,7 @@ use App\Models\InventoryIncident;
 use App\Models\PqrsTicket;
 use App\Models\User;
 use App\Services\PqrsService;
+use App\Support\Registro;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -27,7 +28,16 @@ class InventoryIncidentService
 
     public function convert(InventoryIncident $incident, User $user): PqrsTicket
     {
-        return $this->pqrs->createFromInventoryIncident($incident, $user);
+        $ticket = $this->pqrs->createFromInventoryIncident($incident, $user);
+
+        Registro::actividad(
+            'incidencia.convertida',
+            "Convirtió la incidencia {$incident->location_label} del inventario #{$incident->inventario_id} en el PQRS {$ticket->ticket_number}",
+            $ticket,
+            ['incidencia_id' => $incident->id, 'inventario_id' => $incident->inventario_id]
+        );
+
+        return $ticket;
     }
 
     /**
@@ -73,6 +83,13 @@ class InventoryIncidentService
                 'decided_by' => $user->id,
                 'decided_at' => now(),
             ])->save();
+
+            Registro::actividad(
+                'incidencia.descartada',
+                "Descartó la incidencia {$incident->location_label} del inventario #{$incident->inventario_id}: {$incident->dismissal_reason}",
+                $incident,
+                ['inventario_id' => $incident->inventario_id]
+            );
 
             return $incident;
         });

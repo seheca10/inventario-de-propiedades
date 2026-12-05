@@ -13,6 +13,7 @@ use App\Services\Inventarios\InventarioFormulario;
 use App\Services\Inventarios\InventoryIncidentForm;
 use App\Services\Inventarios\InventoryIncidentService;
 use App\Services\Inventarios\InventoryPropertyResolver;
+use App\Support\ApartmentHistory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -677,7 +678,20 @@ class DiligenciarInventario extends Component
                 ? InventarioBorrador::where('user_id', Auth::id())->whereNull('inventario_id')->latest('updated_at')->get()
                 : collect(),
             'condominios' => (int) $this->paso === 2 ? Condominio::orderBy('nombre')->get(['id', 'nombre']) : collect(),
+            'antecedentes' => (int) $this->paso === 3 ? $this->antecedentesInmueble() : null,
         ]);
+    }
+
+    /**
+     * Antecedentes del inmueble para la inspección (sprint 7): tickets desde el
+     * último inventario y, por ítem, qué pasó con el daño reportado antes.
+     */
+    private function antecedentesInmueble(): ?array
+    {
+        $direccion = new Inventario(array_intersect_key($this->inventario, array_flip(['condominio', 'grouping_type', 'torre', 'unit_type', 'numero_apartamento'])));
+        $apartment = app(InventoryPropertyResolver::class)->findApartment($direccion);
+
+        return $apartment ? ApartmentHistory::forNextInventory($apartment, $this->inventarioId) : null;
     }
 
     // =========================================================================

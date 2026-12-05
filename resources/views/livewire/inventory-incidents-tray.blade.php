@@ -112,16 +112,36 @@
                         <strong>{{ $incidencia->location_label }}</strong> — {{ str($incidencia->description ?: 'Sin descripción')->limit(100) }}
                         <div class="small text-muted">
                             @if ($incidencia->is_converted && $incidencia->ticket)
-                                <span class="badge badge-success">{{ $incidencia->ticket->ticket_number }}</span>
-                                {{ $incidencia->ticket->status_label }}
+                                @php $ticket = $incidencia->ticket->setRelation('inventoryIncident', $incidencia); @endphp
+                                <span class="badge {{ $ticket->status === 'cancelled' ? 'badge-secondary' : 'badge-success' }}">{{ $ticket->ticket_number }}</span>
+                                {{ $ticket->status_label }}
+                                @if ($ticket->completed_at) · trabajo terminado {{ $ticket->completed_at->format('d/m/Y') }} @endif
+                                @if ($ticket->closed_at) · cerrado {{ $ticket->closed_at->format('d/m/Y') }} @endif
+                                @if ($ticket->status === 'cancelled')
+                                    · <span class="text-danger">Ticket cancelado{{ $ticket->cancellation_reason ? ': ' . $ticket->cancellation_reason : '' }}</span>
+                                @endif
                                 @can('tickets.show')
-                                    · <a href="{{ route('pqrs.show-admin', $incidencia->ticket) }}">ver ticket</a>
+                                    · <a href="{{ route('pqrs.show-admin', $ticket) }}">ver ticket</a>
                                 @endcan
                             @else
                                 <span class="badge badge-secondary">Descartada</span> Motivo: {{ $incidencia->dismissal_reason }}
                             @endif
                             · {{ $incidencia->decider?->name ?? '—' }} {{ $incidencia->decided_at?->format('d/m/Y H:i') }}
                         </div>
+                        @if ($incidencia->is_converted && $incidencia->ticket)
+                            <details class="small mt-1">
+                                <summary>Línea de tiempo</summary>
+                                <ul class="mb-0 pl-3">
+                                    @foreach (\App\Support\ApartmentHistory::ticketTimeline($incidencia->ticket) as $hito)
+                                        <li>
+                                            <span class="text-muted">{{ $hito['date']?->format('d/m/Y H:i') }}</span>
+                                            {{ $hito['title'] }}
+                                            @if ($hito['user']) <span class="text-muted">· {{ $hito['user'] }}</span> @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
                     </li>
                 @endforeach
             </ul>

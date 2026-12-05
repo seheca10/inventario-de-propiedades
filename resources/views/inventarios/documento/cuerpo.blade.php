@@ -181,6 +181,34 @@
         </div>
     @endif
 
+    {{-- ===== Incidencias reportadas (sprint 7; las descartadas no se incluyen) ===== --}}
+    @php $reportadas = $inventario->incidents->where('status', '!=', 'dismissed'); @endphp
+    @if ($reportadas->isNotEmpty())
+        <div class="incidencias">
+            <div class="doc-heading">Incidencias reportadas</div>
+            <table class="tabla-ambiente">
+                <thead>
+                    <tr>
+                        <th class="subtitulo" style="width: 26%">Ítem</th>
+                        <th class="subtitulo">Descripción</th>
+                        <th class="subtitulo" style="width: 16%">Costo a cargo de</th>
+                        <th class="subtitulo" style="width: 18%">Radicado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($reportadas as $incidencia)
+                        <tr>
+                            <td class="campo">{{ $incidencia->location_label }}</td>
+                            <td>{{ $incidencia->description ?: 'Sin descripción' }}</td>
+                            <td>{{ \App\Models\PqrsTicket::COST_BEARERS[$incidencia->cost_bearer] ?? $incidencia->cost_bearer }}</td>
+                            <td><b>{{ $incidencia->ticket?->ticket_number ?? 'Pendiente' }}</b></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     {{-- ===== Firmas ===== --}}
     <div class="firmas">
         <div class="doc-heading">Constancia y firmas</div>

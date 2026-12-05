@@ -144,6 +144,7 @@
                                     </div>
                                 @endforelse
 
+                                @include('partials.owners.apartment-history', ['apartment' => $apartment])
                             </div>
                         </div>
                     </div>

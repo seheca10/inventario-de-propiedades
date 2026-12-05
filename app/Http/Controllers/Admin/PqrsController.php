@@ -50,6 +50,8 @@ class PqrsController extends Controller
             'logs.user',
             'rating',
             'closure',
+            'inventoryIncident.inventario.user',
+            'inventoryIncident.creator',
         ]);
 
         return view('admin.pqrs.show-admin', [

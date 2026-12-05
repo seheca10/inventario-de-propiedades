@@ -44,6 +44,11 @@ class Apartment extends Model
         return $this->hasMany(Inventario::class);
     }
 
+    public function tickets()
+    {
+        return $this->hasMany(PqrsTicket::class);
+    }
+
     /** "Torre 3 · Apto 401" (sin el condominio). */
     public function getUnitLabelAttribute(): string
     {

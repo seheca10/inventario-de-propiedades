@@ -83,6 +83,12 @@ class Inventario extends Model
         return $this->belongsTo(AgenteInmobiliario::class);
     }
 
+    /** Quien diligenció el inventario (el inspector). */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function firma()
     {
         return $this->hasOne(FirmaInventario::class);

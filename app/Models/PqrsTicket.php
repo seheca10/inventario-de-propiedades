@@ -301,6 +301,12 @@ class PqrsTicket extends Model
         return $this->belongsTo(Tenant::class);
     }
 
+    /** Incidencia de inventario de la que nació el ticket (canal "inventario"). */
+    public function inventoryIncident()
+    {
+        return $this->hasOne(InventoryIncident::class, 'pqrs_ticket_id');
+    }
+
     public function apartment() {
         return $this->belongsTo(Apartment::class);
     }

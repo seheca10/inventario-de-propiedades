@@ -568,6 +568,9 @@
         </div>
     </div>
 
+    {{-- ── ORIGEN: INVENTARIO (sprint 7) ───────────────────────────── --}}
+    @include('partials.pqrs.inventory-origin', ['ticket' => $ticket])
+
     {{-- ── FOTOS Y EVIDENCIAS ─────────────────────────────────────── --}}
     @include('partials.pqrs.fotos.panel-operador', ['ticket' => $ticket])
 

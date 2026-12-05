@@ -4,7 +4,7 @@
 
 - **Sprint**: 7
 - **Título**: Vincular inventarios con PQRS y registrar el origen de cada ticket
-- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–7 hechos.
+- **Estado**: Aprobada (2026-12-04). Implementado: commits 1–8 hechos.
 - **Objetivo**: Que todo daño detectado al diligenciar un inventario pueda convertirse en un ticket PQRS sin volver a digitarlo, con trazabilidad completa en ambos sentidos (inventario ↔ ticket ↔ inmueble), y que cada ticket diga **quién** lo reportó y **por qué canal** entró.
 - **Métrica de éxito**: el 100 % de las incidencias confirmadas en un inventario terminan con un ticket o con un descarte justificado; desde cualquier ticket se llega al inventario que lo originó y viceversa, y la línea de tiempo muestra creación → seguimiento → finalización → cierre.
 

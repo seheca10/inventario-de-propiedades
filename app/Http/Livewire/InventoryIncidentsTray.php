@@ -98,7 +98,7 @@ class InventoryIncidentsTray extends Component
     public function render()
     {
         return view('livewire.inventory-incidents-tray', [
-            'incidencias' => $this->inventario->incidents()->with(['ticket:id,ticket_number,status', 'creator:id,name', 'decider:id,name'])->get(),
+            'incidencias' => $this->inventario->incidents()->with(['ticket.logs.user:id,name', 'creator:id,name', 'decider:id,name'])->get(),
             'puedeDecidir' => (bool) auth()->user()?->can('inventories.incidents'),
         ]);
     }

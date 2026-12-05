@@ -136,6 +136,7 @@ class FirmaInventarioController extends Controller
             'propiedad.habitaciones',
             'propiedad.banosAdicionales',
             'propiedad.observacionesHabitaciones',
+            'incidents.ticket:id,ticket_number',
         ]);
     }
 }
