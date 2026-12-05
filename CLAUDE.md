@@ -82,6 +82,19 @@ La v2 se desplegará **sobre la base de datos de producción existente**:
 - Los cambios de esquema y datos deben ser compatibles con los datos de v1 (p. ej. inventarios sin residentes ni filas de v2).
 - El despliegue necesita `storage:link`, el cron de `schedule:run` y, en el primer despliegue de v2, `db:seed --class=RestablecerPermisosSeeder`.
 
+### Hosting (Hostinger, subdominio)
+
+Producción corre en Hostinger (hosting compartido) con la app y la carpeta pública separadas:
+
+- La aplicación completa (`artisan`, `vendor`, `storage`…) vive en `~/domains/<dominio>/test`. Su carpeta `public/` está vacía.
+- La raíz web del subdominio es `~/domains/<dominio>/public_html/test`: tiene el contenido de `public/` y un `index.php` propio, con rutas hacia la app. Ese `index.php` no se reemplaza con el del repositorio.
+- PHP tiene deshabilitadas `exec()` y `symlink()`, así que `php artisan storage:link` falla. El enlace se crea por SSH:
+  ```bash
+  ln -s ~/domains/<dominio>/test/storage/app/public ~/domains/<dominio>/public_html/test/storage
+  ```
+- `public_path()` apunta por defecto a la carpeta `public/` vacía. Por eso el `index.php` del servidor debe llamar `$app->usePublicPath(__DIR__);`; si no, el logo del PDF del inventario (`DocumentoInventario::logo`) desaparece sin error. Ante archivos o imágenes faltantes en producción, revisa `public_path()` primero.
+- El cron de hPanel debe correr **cada minuto** (`* * * * *`): `/usr/bin/php /home/<usuario>/domains/<dominio>/test/artisan schedule:run >> /dev/null 2>&1`.
+
 ## Demo local
 
 `LocalDemoSeeder` (solo local/testing, idempotente) crea usuarios de demo con contraseña `password`, correos `.test` y teléfonos ficticios, para que ninguna persona real reciba correos ni enlaces de WhatsApp.
