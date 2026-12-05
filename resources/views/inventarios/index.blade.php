@@ -55,6 +55,12 @@
 
                         <td class="align-middle font-weight-bold">
                             {{ $inventario->numero_contrato }}
+                            <div>
+                                <span class="badge {{ $inventario->inventory_type === 'move_out' ? 'badge-secondary' : 'badge-info' }}">{{ $inventario->inventory_type_label }}</span>
+                                @if ($inventario->apartment_id)
+                                    <span class="badge badge-light border" title="Vinculado a su inmueble en PQRS"><i class="fas fa-link"></i></span>
+                                @endif
+                            </div>
                         </td>
 
                         <td class="align-middle">{{ $inventario->arrendatario }}</td>

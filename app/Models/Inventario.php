@@ -11,6 +11,24 @@ class Inventario extends Model
 
     protected $table = 'inventarios';
 
+    /** Entrega: el arrendatario recibe el inmueble. Recepción: lo devuelve. */
+    public const TYPE_MOVE_IN = 'move_in';
+    public const TYPE_MOVE_OUT = 'move_out';
+
+    public const TYPES = [
+        self::TYPE_MOVE_IN => 'Entrega',
+        self::TYPE_MOVE_OUT => 'Recepción',
+    ];
+
+    /** Cómo quedó vinculado al inmueble (apartment_link_method). */
+    public const LINK_AUTO_ON_SAVE = 'auto_on_save';
+    public const LINK_CONFIRMED_ON_APARTMENT = 'confirmed_on_apartment';
+    public const LINK_MANUAL = 'manual';
+
+    protected $attributes = [
+        'inventory_type' => self::TYPE_MOVE_IN,
+    ];
+
     protected $fillable = [
         'user_id',
         'tipo_de_propiedad',
@@ -54,6 +72,7 @@ class Inventario extends Model
         'bano_de_servicio',
         'sala_de_tv',
         'calentador_de_gas',
+        'inventory_type',
     ];
 
     public function agenteInmobiliario()
@@ -96,6 +115,34 @@ class Inventario extends Model
     public function vehiculos()
     {
         return $this->hasMany(InventarioVehiculo::class)->orderBy('orden');
+    }
+
+    /** Inmueble del módulo PQRS al que corresponde (nulo si no se ha vinculado). */
+    public function apartment()
+    {
+        return $this->belongsTo(Apartment::class);
+    }
+
+    public function tenant()
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    public function getInventoryTypeLabelAttribute(): string
+    {
+        return self::TYPES[$this->inventory_type] ?? self::TYPES[self::TYPE_MOVE_IN];
+    }
+
+    /**
+     * Quién paga por defecto un daño encontrado: en la entrega, el propietario
+     * (el inmueble debe entregarse en buen estado); en la recepción, el
+     * arrendatario (lo devuelve con el daño).
+     */
+    public function getDefaultCostBearerAttribute(): string
+    {
+        return $this->inventory_type === self::TYPE_MOVE_OUT
+            ? PqrsTicket::COST_BEARER_TENANT
+            : PqrsTicket::COST_BEARER_OWNER;
     }
 
     public function plantilla()

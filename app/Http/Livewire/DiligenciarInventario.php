@@ -9,6 +9,7 @@ use App\Models\InventarioBorrador;
 use App\Models\InventarioVehiculo;
 use App\Models\InventoryTemplate;
 use App\Services\Inventarios\InventarioFormulario;
+use App\Services\Inventarios\InventoryPropertyResolver;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -59,6 +60,7 @@ class DiligenciarInventario extends Component
     public $observacionImagen = null;
 
     protected $validationAttributes = [
+        'inventario.inventory_type' => 'tipo de inventario',
         'inventario.numero_contrato' => 'número de contrato',
         'inventario.tipo_de_contrato' => 'tipo de contrato',
         'inventario.fmi' => 'FMI',
@@ -418,12 +420,36 @@ class DiligenciarInventario extends Component
             $this->borradorPropio($this->borradorId)->delete();
         }
 
+        $vinculo = $this->vincularInmueble($inventario);
+
         $this->dispatch('inventario-respaldo-limpiar', ...['borradorId' => (int) $this->borradorId]);
-        session()->flash('success', $existente
+        session()->flash('success', ($existente
             ? 'Inventario actualizado correctamente.'
-            : 'Inventario guardado. Ya puedes generar el documento para firmas.');
+            : 'Inventario guardado. Ya puedes generar el documento para firmas.') . $vinculo);
 
         return redirect()->route('inventarios.index')->with('inventario_guardado', $inventario->id);
+    }
+
+    /**
+     * Vincula el inventario con su inmueble del módulo PQRS. Va después de
+     * guardar: si falla, el inventario ya quedó guardado y solo se reporta.
+     * Devuelve el texto que se agrega al mensaje de éxito.
+     */
+    private function vincularInmueble(Inventario $inventario): string
+    {
+        try {
+            $resultado = app(InventoryPropertyResolver::class)->linkOnSave($inventario);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return '';
+        }
+
+        return match ($resultado) {
+            InventoryPropertyResolver::LINKED => ' Quedó vinculado a su inmueble en PQRS.',
+            InventoryPropertyResolver::CONFLICT => ' Ojo: la dirección coincide con un inmueble, pero el arrendatario está registrado en otro. Revisa los datos antes de vincularlo.',
+            default => '',
+        };
     }
 
     public function render()

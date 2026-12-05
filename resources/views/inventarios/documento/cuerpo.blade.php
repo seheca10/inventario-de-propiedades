@@ -28,7 +28,7 @@
             </td>
             <td class="titulo">
                 <div class="doc-eyebrow">Documento oficial</div>
-                <div class="doc-title">Inventario de inmueble arrendado</div>
+                <div class="doc-title">Inventario de {{ mb_strtolower($inventario->inventory_type_label) }} del inmueble</div>
                 <div class="doc-meta">
                     Código <b>{{ Doc::codigo($inventario) }}</b> &nbsp;·&nbsp;
                     Fecha <b>{{ Doc::fecha($inventario->fecha) }}</b> &nbsp;·&nbsp;

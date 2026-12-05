@@ -60,6 +60,8 @@ class InventarioFormulario
 
     /** Datos generales del inventario con su valor por defecto. */
     public const CAMPOS_GENERALES = [
+        // Entrega (move_in) o recepción (move_out). Vacío en uno nuevo: el agente lo elige.
+        'inventory_type' => '',
         'tipo_de_propiedad' => '',
         'fecha' => '',
         'condominio' => '',
@@ -253,6 +255,7 @@ class InventarioFormulario
     public function reglasGenerales(): array
     {
         $reglas = [
+            'inventario.inventory_type' => 'required|in:' . implode(',', array_keys(Inventario::TYPES)),
             'inventario.fecha' => 'required|date',
             'inventario.tipo_de_propiedad' => 'required|string|max:100',
             'inventario.numero_contrato' => 'required|string|max:100',
@@ -386,6 +389,11 @@ class InventarioFormulario
     {
         return DB::transaction(function () use ($estado, $user, $inventario, $plantillaId) {
             $datosGenerales = array_intersect_key($estado['inventario'], self::CAMPOS_GENERALES);
+
+            // Un estado sin tipo (borradores anteriores) conserva el valor guardado o "entrega".
+            if (! array_key_exists($datosGenerales['inventory_type'] ?? '', Inventario::TYPES)) {
+                unset($datosGenerales['inventory_type']);
+            }
 
             if ($inventario === null) {
                 $inventario = new Inventario();

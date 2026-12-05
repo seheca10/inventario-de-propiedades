@@ -7,8 +7,29 @@
         <span class="ui-counter-badge">Paso 2 de 4</span>
     </header>
 
+    {{-- Tipo de inventario: define, entre otras cosas, quién paga por defecto los daños encontrados. --}}
+    <div class="ui-surface-card" style="margin-bottom: 1.25rem;">
+        <div class="ui-card-headline">
+            <i class="fas fa-exchange-alt"></i>
+            <h4>Tipo de inventario <span class="ui-required">*</span></h4>
+        </div>
+        <div class="ui-grid-2">
+            @foreach ([
+                \App\Models\Inventario::TYPE_MOVE_IN => ['Entrega', 'El arrendatario recibe el inmueble.', 'fa-key'],
+                \App\Models\Inventario::TYPE_MOVE_OUT => ['Recepción', 'El arrendatario devuelve el inmueble.', 'fa-door-open'],
+            ] as $valor => [$titulo, $ayuda, $icono])
+                <label class="ui-field-group" style="cursor: pointer; border: 2px solid {{ ($inventario['inventory_type'] ?? '') === $valor ? '#1a3c5e' : '#dee2e6' }}; border-radius: .5rem; padding: .75rem 1rem; margin: 0;">
+                    <input type="radio" wire:model.live="inventario.inventory_type" value="{{ $valor }}" style="margin-right: .5rem;">
+                    <i class="fas {{ $icono }}" style="margin-right: .35rem;"></i><strong>{{ $titulo }}</strong>
+                    <small class="d-block text-muted" style="margin-left: 1.5rem;">{{ $ayuda }}</small>
+                </label>
+            @endforeach
+        </div>
+        @error('inventario.inventory_type') <span class="ui-error-text">{{ $message }}</span> @enderror
+    </div>
+
     <div class="ui-form-sections-grid">
-        
+
         <!-- ================= COLUMNA IZQUIERDA ================= -->
         <div class="ui-form-column">
             

@@ -320,6 +320,7 @@ class DiligenciarInventarioTest extends TestCase
     private function llenarDatosBasicos(Testable $componente): Testable
     {
         $datos = [
+            'inventory_type' => 'move_in',
             'condominio' => (string) Condominio::first()->id, 'numero_contrato' => 'CTA-326', 'fmi' => '060-397363',
             'arrendatario' => 'Juan Castro', 'numero_identificacion_arrendatario' => '1077084200',
             'corre_electronico_arrendatario' => 'juan@cartagenanorte.test', 'inmueble' => 'PL 10-202',

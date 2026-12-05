@@ -4,7 +4,7 @@
 
 - **Sprint**: 7
 - **Título**: Vincular inventarios con PQRS y registrar el origen de cada ticket
-- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–3 hechos.
+- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–4 hechos.
 - **Objetivo**: Que todo daño detectado al diligenciar un inventario pueda convertirse en un ticket PQRS sin volver a digitarlo, con trazabilidad completa en ambos sentidos (inventario ↔ ticket ↔ inmueble), y que cada ticket diga **quién** lo reportó y **por qué canal** entró.
 - **Métrica de éxito**: el 100 % de las incidencias confirmadas en un inventario terminan con un ticket o con un descarte justificado; desde cualquier ticket se llega al inventario que lo originó y viceversa, y la línea de tiempo muestra creación → seguimiento → finalización → cierre.
 
@@ -127,7 +127,7 @@ pending ──────┤
 
 ## Flujo en el formulario de campo (`DiligenciarInventario`)
 
-1. **Paso 1** (datos generales): selector **Tipo de inventario** (Entrega / Recepción), obligatorio en los nuevos. Al editar un v1 aparece "Entrega".
+1. **Paso 2** (ficha del inmueble; el paso 1 solo elige la plantilla): selector **Tipo de inventario** (Entrega / Recepción) al inicio, obligatorio en los nuevos. Al editar un v1 aparece "Entrega".
 2. **Pasos por sección**: en cada ítem `Malo` aparece la insignia "Incidencia sugerida" con un acceso para completar la descripción, la categoría y las fotos. Botón "Reportar daño" en todos los ítems. Todo vive en el estado del formulario (nueva clave `incidencias`, indexada por `uuid`), así que se autoguarda en `inventario_borradores` y en `localStorage` como el resto. **Nada de esto requiere conexión en el momento.**
 3. **Paso de resumen (nuevo, antes de "Guardar")**: "Se detectaron N incidencias". Por cada una: ítem, foto, descripción, categoría, responsable del costo (precargado según el tipo de inventario) y tres opciones: **Crear PQRS** (marcada por defecto), **Descartar** (pide motivo) o **Decidir después**. Valida que las marcadas para PQRS tengan descripción, categoría y tipo de daño.
 4. **Guardar**: en una sola transacción, `InventarioFormulario::guardar()` persiste el inventario y sus incidencias; luego un servicio nuevo convierte las marcadas. Si la conversión de una incidencia falla, el inventario **no** se revierte: esa incidencia queda `pending` y se muestra un aviso (mismo principio que "un correo fallido nunca revierte el paso").
