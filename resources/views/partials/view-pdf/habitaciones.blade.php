@@ -6,7 +6,7 @@
 
     @foreach ($inventario->propiedad->habitaciones as $i => $habitacion)
     <thead>
-        <tr><th colspan="12" class="text-center subtitulo">HABITACIÓN N° {{ $i + 1 }}</th></tr>
+        <tr><th colspan="12" class="text-center subtitulo">{{ $habitacion->nombre ? mb_strtoupper($habitacion->nombre) : 'HABITACIÓN N° ' . ($i + 1) }}</th></tr>
     </thead>
     <tbody>
         @php
@@ -30,9 +30,9 @@
         @foreach ($filasHab as $fila)
         <tr>
             <td colspan="5" class="campo">{{ $fila[0] }}</td>
-            <td colspan="1"><span class="valor">{{ $habitacion->{$fila[1]} ?? '—' }}</span></td>
+            <td colspan="1">{!! \App\Support\DocumentoInventario::estado($habitacion->{$fila[1]} ?? '—') !!}</td>
             <td colspan="5" class="campo">{{ $fila[2] }}</td>
-            <td colspan="1"><span class="valor">{{ $habitacion->{$fila[3]} ?? '—' }}</span></td>
+            <td colspan="1">{!! \App\Support\DocumentoInventario::estado($habitacion->{$fila[3]} ?? '—') !!}</td>
         </tr>
         @endforeach
     </tbody>

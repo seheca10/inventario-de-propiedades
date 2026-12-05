@@ -23,7 +23,11 @@ class RedirectIfAuthenticated
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
-                return redirect(RouteServiceProvider::HOME);
+                $user = Auth::guard($guard)->user();
+
+                return method_exists($user, 'homeRouteName')
+                    ? redirect()->route($user->homeRouteName())
+                    : redirect(RouteServiceProvider::HOME);
             }
         }
 

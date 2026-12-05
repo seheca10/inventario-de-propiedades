@@ -28,7 +28,6 @@ class Propiedad extends Model
         'lamparas',        
         'escaleras',
         'citofonos',
-        'tomas',
         'rosetas',
         'contador_luz',
         'caja_de_fusibles',
@@ -41,7 +40,6 @@ class Propiedad extends Model
         //SALA, COMEDOR Y HALL
         'puerta_hall',
         'cerradura_hall',
-        'llaves_hall',
         'ventana_hall',
         'pisos_hall',
         'paredes_hall',
@@ -158,7 +156,9 @@ class Propiedad extends Model
 
     public function observaciones()
     {
-        return $this->hasMany(ObservacionAdicional::class, 'id');
+        // Las observaciones generales cuelgan del inventario (inventario_id), no de la
+        // propiedad. Antes usaba la llave 'id' y mostraba observaciones de otro inventario.
+        return $this->hasMany(ObservacionAdicional::class, 'inventario_id', 'inventario_id');
     }
 
     public function observacionesHabitaciones()

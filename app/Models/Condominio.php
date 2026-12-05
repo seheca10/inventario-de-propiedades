@@ -8,9 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Condominio extends Model
 {
-    use HasFactory, SoftDeletes;
-
-    protected $dates = ['deleted_at'];
+    use HasFactory, SoftDeletes, Concerns\RegistraActividad;
 
     protected $table = 'condominios';
 
@@ -21,5 +19,10 @@ class Condominio extends Model
     public function inventario()
     {
         return $this->belongsTo(Inventario::class);
+    }
+
+    public function apartments()
+    {
+        return $this->hasMany(Apartment::class, 'condominio_id');
     }
 }

@@ -44,7 +44,7 @@
                 <div class="col-md-6 mb-3">
                     <label class="font-weight-bold">Nombre completo <span class="text-danger">*</span></label>
                     <input type="text"
-                           wire:model.defer="name"
+                           wire:model="name"
                            class="form-control @error('name') is-invalid @enderror"
                            placeholder="Ej: Juan García">
                     @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -52,7 +52,7 @@
                 <div class="col-md-3 mb-3">
                     <label class="font-weight-bold">Teléfono <span class="text-danger">*</span></label>
                     <input type="text"
-                           wire:model.defer="phone"
+                           wire:model="phone"
                            class="form-control @error('phone') is-invalid @enderror"
                            placeholder="Ej: 3001234567">
                     @error('phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -60,7 +60,7 @@
                 <div class="col-md-3 mb-3">
                     <label class="font-weight-bold">Email <span class="text-danger">*</span></label>
                     <input type="email"
-                           wire:model.defer="email"
+                           wire:model="email"
                            class="form-control @error('email') is-invalid @enderror"
                            placeholder="correo@ejemplo.com">
                     @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -85,12 +85,99 @@
     @endif
 
     {{-- ══════════════════════════════════════════════════════════════
+         FORMULARIO PARA IMPORTAR PROPIETARIOS MASIVAMENTE
+         ══════════════════════════════════════════════════════════════ --}}
+    @if($importing)
+    <div class="card card-outline card-primary shadow-sm mb-3">
+        <div class="card-header">
+            <h3 class="card-title font-weight-bold">
+                Importación masiva de propietarios
+            </h3>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-12 mb-3">
+                    <label class="font-weight-bold">
+                        Archivo CSV <span class="text-danger">*</span>
+                    </label>
+                    <span class="text-muted">
+                        Es importante que valides que el archivo contenga los nombre de las columnas corresponientes "name", "email", "phone"
+                    </span>
+                    <div class="custom-file">
+                        <input type="file"
+                            wire:model.live="importFile"
+                            class="custom-file-input @error('importFile') is-invalid @enderror"
+                            id="customFileImport"
+                            accept=".csv,.xlsx">
+                        <label class="custom-file-label" for="customFileImport">
+                            Seleccionar archivo…
+                        </label>
+                    </div>
+                    @error('importFile') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-light d-flex justify-content-end gap-2">
+            <button wire:click="cancelImport" class="btn btn-secondary btn-sm mr-2">
+                <i class="fas fa-times mr-1"></i> Cancelar
+            </button>
+            <button wire:click="importOwners" class="btn btn-primary btn-sm">
+                <div wire:loading wire:target="importOwners">
+                    <i class="fas fa-spinner fa-spin mr-1"></i>
+                </div>
+                <div wire:loading.remove wire:target="importOwners">
+                    <i class="fas fa-save mr-1"></i>
+                </div>
+                {{ $editingId ? 'Actualizar' : 'Importar' }}
+            </button>
+        </div>
+    </div>
+    @endif
+
+    @if ($showAddPropertyForm)
+        @include('admin.owners.modals.add-property-form')
+    @endif
+
+    {{-- Inventarios de esta unidad que aún no estaban vinculados: el operador decide. --}}
+    @if (! empty($suggestedInventories))
+        <div class="alert alert-info shadow-sm">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <i class="fas fa-link mr-1"></i>
+                    <strong>
+                        Encontramos {{ count($suggestedInventories) }} {{ count($suggestedInventories) === 1 ? 'inventario' : 'inventarios' }} de esta unidad.
+                    </strong>
+                    ¿{{ count($suggestedInventories) === 1 ? 'Vincularlo' : 'Vincularlos' }} al inmueble?
+                </div>
+                <button type="button" class="close" wire:click="dismissSuggestions" aria-label="Ignorar">&times;</button>
+            </div>
+            <ul class="list-unstyled mb-0 mt-2">
+                @foreach ($suggestedInventories as $sugerencia)
+                    <li class="d-flex align-items-center justify-content-between border-top pt-2 mt-2" wire:key="sugerencia-{{ $sugerencia['id'] }}">
+                        <span>
+                            {{ $sugerencia['label'] }}
+                            @if ($sugerencia['conflict'])
+                                <span class="badge badge-warning ml-1" title="La cédula del arrendatario del inventario está registrada en otro inmueble">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i>Arrendatario en otro inmueble
+                                </span>
+                            @endif
+                        </span>
+                        <button type="button" class="btn btn-sm btn-primary" wire:click="linkSuggestedInventory({{ $sugerencia['id'] }})">
+                            Vincular
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- ══════════════════════════════════════════════════════════════
          HEADER + BÚSQUEDA
          ══════════════════════════════════════════════════════════════ --}}
     <div class="card shadow-sm">
         <div class="card-body p-3">
 
-            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+            <div class="d-flex align-items-center justify-content-end mb-3 flex-wrap gap-2">
                 <div class="input-group input-group-sm" style="max-width:320px;">
                     <div class="input-group-prepend">
                         <span class="input-group-text bg-white">
@@ -99,7 +186,7 @@
                     </div>
                     <input type="text"
                            class="form-control border-left-0"
-                           wire:model.debounce.400ms="search"
+                           wire:model.live.debounce.400ms="search"
                            placeholder="Buscar por nombre, email o teléfono...">
                     @if($search)
                         <div class="input-group-append">
@@ -116,6 +203,12 @@
                     <i class="fas fa-user-plus mr-1"></i> Nuevo Propietario
                 </button>
                 @endif
+
+                @if(!$importing)
+                <button wire:click="showImportForm" class="btn btn-success btn-sm">
+                    <i class="fas fa-file-excel mr-1"></i> Importar Propietarios
+                </button>
+                @endif
             </div>
 
             {{-- Tabla --}}
@@ -127,6 +220,7 @@
                             <th>Teléfono</th>
                             <th>Email</th>
                             <th class="text-center">Tickets</th>
+                            <th class="text-center">Propiedades</th>
                             <th class="text-center">Acciones</th>
                         </tr>
                     </thead>
@@ -150,13 +244,38 @@
                                     {{ $owner->tickets_count }}
                                 </span>
                             </td>
+
                             <td class="align-middle text-center">
+                                <span class="badge {{ $owner->apartments_count > 0 ? 'badge-success' : 'badge-secondary' }}">
+                                    {{ $owner->apartments_count }}
+                                </span>
+                            </td>
+                            <td class="align-middle text-center">
+
+                                {{-- Ver propiedades --}}
+                                @if ($owner->apartments_count > 0)
+                                <a class="btn btn-xs btn-info"
+                                    href="{{ route('owners.show', $owner) }}">
+                                    Ver propiedades
+                                </a>
+                                @endif
+                            
+                                {{-- Añadir propiedades --}}
+                                <button wire:click="showAddPropertyForm({{ $owner->id }})"
+                                        class="btn btn-xs btn-warning mr-1"
+                                        title="Añadir propiedad">
+                                    <i class="fas fa-building"></i>
+                                </button>
+                                
+                                {{-- Editar --}}
                                 <button wire:click="edit({{ $owner->id }})"
-                                        class="btn btn-xs btn-outline-primary mr-1">
+                                        class="btn btn-xs btn-primary mr-1">
                                     <i class="fas fa-edit"></i>
                                 </button>
+
+                                {{-- Eliminar --}}
                                 <button wire:click="confirmDelete({{ $owner->id }})"
-                                        class="btn btn-xs btn-outline-danger"
+                                        class="btn btn-xs btn-danger"
                                         {{ $owner->tickets_count > 0 ? 'disabled title=Tiene tickets asociados' : '' }}>
                                     <i class="fas fa-trash"></i>
                                 </button>

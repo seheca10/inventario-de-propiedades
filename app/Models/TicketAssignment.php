@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TicketAssignment extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $table = 'ticket_assignments';
 

@@ -2,47 +2,56 @@
 
 namespace Database\Seeders;
 
+use App\Support\CatalogoPermisos;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
+/**
+ * Roles y permisos base del sistema (definidos en App\Support\CatalogoPermisos).
+ *
+ * Es idempotente y NO pisa lo configurado desde la pantalla de roles: crea los
+ * roles y permisos que falten, y a un permiso nuevo le da sus roles por defecto;
+ * los permisos que ya existían conservan sus asignaciones. El Super
+ * Administrador siempre queda con todo el catálogo (menos SOLO_SU_ROL).
+ *
+ * Para volver a las asignaciones por defecto (p. ej. el primer despliegue de v2
+ * sobre los roles de v1) use RestablecerPermisosSeeder.
+ */
 class RoleSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    public const SUPER_ADMIN = CatalogoPermisos::SUPER_ADMIN;
+    public const ADMIN = CatalogoPermisos::ADMIN;
+    public const AGENT = CatalogoPermisos::AGENT;
+    public const ASSISTANT = CatalogoPermisos::ASSISTANT;
+    public const CONTRACTOR = CatalogoPermisos::CONTRACTOR;
+
+    /** true: todas las asignaciones vuelven a las del catálogo (syncRoles). */
+    protected bool $restablecer = false;
+
+    public function run(): void
     {
-        $admin = Role::create(['name' => 'Administrador']);
-        $agente = Role::create(['name' => 'Agente Inmobiliario']);
-        $asistente = Role::create(['name' => 'Asistente administrativa']);
-        $contratista = Role::create(['name' => 'Contratista']);
+        // Spatie cachea permisos; sin esto los cambios no se ven hasta expirar la caché.
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        Permission::create(['name' => 'panel.admin'])->syncRoles([$admin]);
+        foreach (CatalogoPermisos::ROLES_SISTEMA as $roleName) {
+            Role::findOrCreate($roleName, 'web');
+        }
 
-        Permission::create(['name' => 'inventories.list'])->assignRole($admin,$agente,$asistente);
-        Permission::create(['name' => 'inventories.create'])->assignRole($admin,$agente);
-        Permission::create(['name' => 'inventories.show'])->assignRole($admin,$agente,$asistente);
-        Permission::create(['name' => 'inventories.delete'])->assignRole($admin);
+        foreach (CatalogoPermisos::rolesPorDefecto() as $permissionName => $roleNames) {
+            $permission = Permission::findOrCreate($permissionName, 'web');
 
-        /* Permisos para la administración de los usuarios */
-        Permission::create(['name' => 'users.list'])->assignRole($admin,$asistente);
-        Permission::create(['name' => 'users.create'])->assignRole($admin,$asistente);
-        Permission::create(['name' => 'users.delete'])->assignRole($admin);
+            // Sin ningún rol = recién creado (aquí o por una migración en una BD
+            // nueva): nadie lo ha configurado todavía. Uno ya configurado siempre
+            // tiene al menos al Super Administrador, que no se puede editar.
+            if ($this->restablecer || ! $permission->roles()->exists()) {
+                $permission->syncRoles($roleNames);
+            }
+        }
 
-        /* Permisos para la administración de los roles de usuario (Administradores, Profesores) */
-        Permission::create(['name' => 'roles.table'])->assignRole($admin);
-        Permission::create(['name' => 'roles.create'])->assignRole($admin);
-        Permission::create(['name' => 'roles.show'])->assignRole($admin);
-        Permission::create(['name' => 'roles.delete'])->assignRole($admin);
+        Role::findByName(self::SUPER_ADMIN, 'web')->givePermissionTo(CatalogoPermisos::permisosSuperAdministrador());
 
-        // Permisos para la administración de los tickets PQRS
-        Permission::create(['name' => 'tickets.list'])->assignRole($admin,$agente,$asistente,$contratista);
-        Permission::create(['name' => 'tickets.create'])->assignRole($admin,$agente,$asistente);
-        Permission::create(['name' => 'tickets.show'])->assignRole($admin,$agente,$asistente,$contratista);
-        Permission::create(['name' => 'tickets.delete'])->assignRole($admin);
-        Permission::create(['name' => 'contractor.admin'])->assignRole($contratista);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

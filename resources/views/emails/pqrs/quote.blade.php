@@ -1,31 +1,16 @@
 @component('mail::message')
-# Hola, {{ $ticket->tenant_name }}
+# Hola, {{ $ticket->contact_name ?? 'Usuario' }}
 
-Te informamos que el contratista asignado ha registrado la cotización para el reporte técnico asociado a tu solicitud.
+El contratista registró la cotización para tu solicitud **{{ $ticket->ticket_number }}** ({{ $ticket->category }} | {{ $ticket->issue_type }}).
 
-### Detalles del Ticket
-*   **Radicado:** #{{ $ticket->ticket_number }}
-*   **Concepto:** {{ $ticket->category }} | {{ $ticket->issue_type }}
+La cotización fue enviada al **propietario del inmueble** para su aprobación. Te avisaremos cuando la apruebe para agendar el trabajo.
 
-### Resumen de la Cotización
-A continuación, se detalla el presupuesto propuesto para la reparación:
-
-*   **Descripción:** {{ $quote->description }}
-*   **Total a pagar:** ${{ number_format($quote->total_amount, 2) }}
-
-@component('mail::panel')
-**Nota importante:** Para proceder con la ejecución de los trabajos, es necesaria tu revisión y aprobación formal a través de nuestra plataforma.
+@component('mail::button', ['url' => $ticket->public_url])
+Ver estado de mi solicitud
 @endcomponent
 
-@component('mail::button', ['url' => config('app.url') . '/pqrs/view-quote/' . $ticket->id])
-Revisar y gestionar cotización
-@endcomponent
+Este mensaje fue generado automáticamente, por favor no respondas a este correo.
 
-Si tienes alguna duda adicional, puedes contactar directamente al contratista a través de los canales habilitados en el portal.
-
-Este mensaje ha sido generado automáticamente, por favor no respondas a este correo.
-
-Atentamente,
-**Equipo de Mantenimiento**
-Cartagena Norte Inmobiliaria
+Atentamente,<br>
+{{ config('pqrs.agency_name') }}
 @endcomponent

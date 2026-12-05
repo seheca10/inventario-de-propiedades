@@ -13,7 +13,7 @@
             <div class="modal-header bg-indigo text-white">
                 <h5 class="modal-title font-weight-bold">
                     <i class="fas fa-calendar-alt mr-2"></i>
-                    Revisión de visita de {{ $diagnosedSchedule->type_label }}
+                    Reporte de la visita de {{ $diagnosedSchedule->type_label }}
                 </h5>
                 <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
             </div>
@@ -47,12 +47,6 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cerrar</button>
-                <form action="{{ route('pqrs.validate-visit', $ticket->id) }}" method="POST">
-                    @csrf
-                    <button type="submit" class="btn bg-indigo text-white font-weight-bold">
-                        <i class="fas fa-check mr-1"></i> Validar visita
-                    </button>
-                </form>
             </div>
         </div>
     </div>

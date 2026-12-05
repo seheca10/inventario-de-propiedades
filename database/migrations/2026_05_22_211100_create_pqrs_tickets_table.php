@@ -17,10 +17,6 @@ class CreatePqrsTicketsTable extends Migration
             $table->id();
 
             $table->string('ticket_number')->unique();
-            $table->string('contract_number')->nullable();
-            $table->string('tenant_name');
-            $table->string('tenant_email');
-            $table->string('tenant_phone');
 
             $table->string('category');
             $table->string('issue_type');
@@ -55,6 +51,8 @@ class CreatePqrsTicketsTable extends Migration
             $table->timestamp('closed_at')->nullable();
 
             $table->foreignId('owner_id')->nullable()->constrained('owners');
+            $table->foreignId('apartment_id')->nullable()->constrained('apartments');
+            $table->foreignId('tenant_id')->nullable()->constrained('tenants');
 
             $table->timestamps();
         });

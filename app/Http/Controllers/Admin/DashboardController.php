@@ -3,64 +3,49 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Charts\InventoryChart;
 use App\Models\Inventario;
 use App\Models\User;
-use App\Models\AgenteInmobiliario;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
     public function home()
     {
-        $mes_actual = Carbon::now()->month;
+        $inicioSemana = Carbon::now()->startOfWeek();
+        $finSemana = Carbon::now()->endOfWeek();
 
-        $colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#99FF99'];
-        $colors1 = [ '#4BC0C0', '#99FF99','#FF6384', '#36A2EB', '#FFCE56'];
-        
-        $inventarios_apartamentos = Inventario::query()
-                                    ->where('tipo_de_propiedad', 'Apartamento')
-                                    ->whereMonth('created_at', $mes_actual)
-                                    ->count();
+        // Inventarios de la semana (tabla y gráfico por tipo de propiedad).
+        $inventarios = Inventario::whereBetween('created_at', [$inicioSemana, $finSemana])
+            ->with(['propiedad.habitaciones', 'propiedad.observaciones', 'firma'])
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
 
-        $inventarios_casas = Inventario::where('tipo_de_propiedad', 'Casa')
-                            ->whereMonth('created_at', $mes_actual)
-                            ->count();
+        // Antes las etiquetas iban [Casas, Apartamentos] y los datos al revés.
+        $graficoTipos = [
+            'labels' => ['Apartamentos', 'Casas'],
+            'data' => [
+                $inventarios->where('tipo_de_propiedad', 'Apartamento')->count(),
+                $inventarios->where('tipo_de_propiedad', 'Casa')->count(),
+            ],
+            'colors' => ['#4BC0C0', '#99FF99'],
+        ];
 
-        $chart = new InventoryChart;
+        // Inventarios por asesor en los últimos 30 días. Antes contaba todos los
+        // inventarios del asesor (de cualquier fecha) y dependía de una relación rota.
+        $porAsesor = Inventario::where('created_at', '>=', Carbon::now()->subDays(30))
+            ->selectRaw('user_id, COUNT(*) as total')
+            ->groupBy('user_id')
+            ->orderByDesc('total')
+            ->get();
+        $nombres = User::whereIn('id', $porAsesor->pluck('user_id'))->pluck('name', 'id');
 
-        $chart->labels(['Casas', 'Apartamentos']);
-        $chart->dataset('Inventarios por tipo de propiedad en el ultimo mes', 'pie', [$inventarios_apartamentos, $inventarios_casas])->options([
-            'backgroundColor' => $colors1,
-        ]);
+        $graficoAsesores = [
+            'labels' => $porAsesor->map(fn ($fila) => $nombres[$fila->user_id] ?? 'Usuario eliminado')->values()->all(),
+            'data' => $porAsesor->pluck('total')->map(fn ($total) => (int) $total)->values()->all(),
+            'colors' => ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#99FF99'],
+        ];
 
-
-        $agent_chart = new InventoryChart;
-
-        $inventario_por_agente = AgenteInmobiliario::whereHas('user.inventarios', function ($query) {
-            $query->where('created_at', '>', Carbon::now()->subDays(30));
-        })->get();
-
-        $data = [];
-
-        foreach ($inventario_por_agente as $agente) {
-            $data[] = [$agente->user->name, $agente->user->inventarios->count()];
-        }
-
-        $labels = array_column($data, 0);
-        $inventario_cantidades = array_column($data, 1);
-
-        $agent_chart->labels($labels);
-        $agent_chart->dataset('Inventarios por asesor', 'bar', $inventario_cantidades)->options([
-            'backgroundColor' => $colors,
-        ]);
-
-        /* $inventarios = Inventario::whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->get(); */
-        $inventarios = Inventario::where('created_at', '>=', Carbon::now()->startOfWeek())
-                         ->where('created_at', '<=', Carbon::now()->endOfWeek())
-                         ->get();
-
-        return view('admin.home', compact('chart', 'agent_chart', 'inventarios'));
+        return view('admin.home', compact('inventarios', 'graficoTipos', 'graficoAsesores'));
     }
 }

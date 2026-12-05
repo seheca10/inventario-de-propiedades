@@ -50,8 +50,15 @@ return [
     'channels' => [
         'stack' => [
             'driver' => 'stack',
-            'channels' => ['single'],
+            // base_de_datos: copia warnings/errores al registro del sistema (system_logs).
+            'channels' => ['single', 'base_de_datos'],
             'ignore_exceptions' => false,
+        ],
+
+        'base_de_datos' => [
+            'driver' => 'monolog',
+            'handler' => App\Logging\ManejadorBaseDeDatos::class,
+            'level' => env('REGISTROS_NIVEL', 'warning'),
         ],
 
         'single' => [

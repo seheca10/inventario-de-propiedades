@@ -121,12 +121,12 @@
         [
             'label'    => 'Cotización',
             'icon'     => 'fa-file-invoice-dollar',
-            'statuses' => ['quoted_pending', 'quoted', 'approved', 'rejected'],
+            'statuses' => ['quoted', 'approved', 'rejected'],
         ],
         [
             'label'    => 'Trabajo',
             'icon'     => 'fa-tools',
-            'statuses' => ['work_scheduled', 'work_scheduled_confirmed', 'in_progress', 'work_reported'],
+            'statuses' => ['work_scheduled', 'work_scheduled_confirmed', 'in_progress'],
         ],
         [
             'label'    => 'Cerrado',
@@ -182,6 +182,16 @@
                             {{ strtoupper($ticket->status_label) }}
                         </span>
                         <h4 class="mt-3 font-weight-bold text-muted">#{{ $ticket->ticket_number }}</h4>
+
+                        @if(in_array($ticket->status, ['visit_scheduled', 'work_scheduled'], true))
+                            <div class="alert alert-primary mt-3 mb-0">
+                                <i class="fas fa-calendar-alt mr-1"></i>
+                                Tenemos fechas propuestas para la {{ $ticket->status === 'work_scheduled' ? 'ejecución del trabajo' : 'visita de diagnóstico' }}.
+                                <a href="{{ route('pqrs.public.schedule', $ticket->public_token) }}" class="btn btn-primary btn-sm ml-2">
+                                    Elegir fecha
+                                </a>
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Stepper --}}
@@ -302,9 +312,24 @@
                                         </p>
                                     @else
                                         <p class="small mb-0">
-                                            El propietario rechazó el presupuesto. El operativo se pondrá en contacto.
+                                            {{ $ticket->tenant_pays ? 'Rechazaste el presupuesto.' : 'El propietario rechazó el presupuesto.' }} El operativo se pondrá en contacto.
                                         </p>
                                     @endif
+                                </div>
+
+                            {{-- QUOTED y el costo es del arrendatario: él aprueba la cotización --}}
+                            @elseif($ticket->status === 'quoted' && $ticket->tenant_pays && ($pendingQuote = $ticket->quotes()->where('status', 'pending')->latest('id')->first()))
+                                <div class="alert alert-warning border-0 shadow-sm">
+                                    <h6 class="font-weight-bold mb-1">
+                                        <i class="fas fa-file-invoice-dollar mr-2"></i>Cotización pendiente de tu aprobación
+                                    </h6>
+                                    <p class="small mb-2">
+                                        El costo de esta reparación está a tu cargo. Total:
+                                        <strong>$ {{ number_format($pendingQuote->total_amount, 0, ',', '.') }} COP</strong>.
+                                    </p>
+                                    <a href="{{ $pendingQuote->review_url }}" class="btn btn-sm btn-primary">
+                                        Revisar y aprobar o rechazar
+                                    </a>
                                 </div>
 
                             {{-- WORK SCHEDULED — mostrar fecha del trabajo --}}
@@ -376,6 +401,45 @@
                         </div>
                     </div>
 
+                    {{-- Fotos del daño --}}
+                    <hr class="my-4">
+                    <div id="fotos">
+                        <h6 class="font-weight-bold text-primary mb-1"><i class="fas fa-camera mr-2"></i>Fotos del daño</h6>
+                        <p class="text-muted small mb-3">Con fotos, el técnico sabe qué va a encontrar y puede llegar con lo necesario.</p>
+
+                        @if (session('success'))
+                            <div class="alert alert-success py-2 small">{{ session('success') }}</div>
+                        @endif
+                        @if (session('error'))
+                            <div class="alert alert-danger py-2 small">{{ session('error') }}</div>
+                        @endif
+                        @if ($errors->any())
+                            <div class="alert alert-danger py-2 small mb-3">{{ $errors->first() }}</div>
+                        @endif
+
+                        @if ($ticket->damagePhotos->isNotEmpty())
+                            <div class="mb-3">@include('partials.pqrs.fotos.galeria', ['fotos' => $ticket->damagePhotos])</div>
+                        @endif
+
+                        @php $disponibles = \App\Models\TicketAttachment::MAX_REPORT_PHOTOS - $ticket->damagePhotos->count(); @endphp
+                        @if ($ticket->accepts_damage_photos && $disponibles > 0)
+                            <form action="{{ route('pqrs.public.photos', $ticket->public_token) }}" method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <label class="btn btn-outline-primary mb-0" style="border-radius:30px;">
+                                    <i class="fas fa-plus mr-1"></i> {{ $ticket->damagePhotos->isEmpty() ? 'Agregar fotos' : 'Agregar más fotos' }}
+                                    <input type="file" name="fotos[]" accept="image/*" multiple hidden data-comprimir="fotos-preview" data-max="{{ $disponibles }}">
+                                </label>
+                                <div id="fotos-preview" class="fotos-preview"></div>
+                                <button type="submit" class="btn btn-primary mt-2" style="border-radius:30px;" disabled>
+                                    <i class="fas fa-upload mr-1"></i> Enviar fotos
+                                </button>
+                                <small class="d-block text-muted mt-1">Puedes subir {{ $disponibles }} foto(s) más.</small>
+                            </form>
+                        @elseif ($ticket->damagePhotos->isEmpty())
+                            <p class="text-muted small mb-0">No se adjuntaron fotos.</p>
+                        @endif
+                    </div>
+
                     {{-- Botón de soporte --}}
                     <div class="mt-5 text-center">
                         <p class="text-muted small mb-3">¿Tienes alguna duda sobre este proceso?</p>
@@ -400,5 +464,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.slim.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+@include('partials.pqrs.fotos.compresor')
 </body>
 </html>

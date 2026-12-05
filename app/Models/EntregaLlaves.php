@@ -12,8 +12,6 @@ class EntregaLlaves extends Model
 
     protected $table = 'entrega_llaves';
 
-    protected $dates = ['deleted_at'];
-
     protected $fillable = [
         ''
     ];

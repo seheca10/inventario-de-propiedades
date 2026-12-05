@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class SystemSetting extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $fillable = ['key', 'value', 'type', 'description'];
 

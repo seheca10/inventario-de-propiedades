@@ -93,7 +93,10 @@ return array(
         'allowed_protocols' => [
             "file://" => ["rules" => []],
             "http://" => ["rules" => []],
-            "https://" => ["rules" => []]
+            "https://" => ["rules" => []],
+            // DomPDF 3 solo carga imágenes data: si el protocolo está permitido. Sin esto
+            // el logo, las fotos y las firmas incrustadas desaparecían del PDF.
+            "data://" => ["rules" => []],
         ],
 
          /**

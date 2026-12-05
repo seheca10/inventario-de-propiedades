@@ -7,11 +7,13 @@
         <h1 class="mb-0" style="font-weight:700; color:#fff;">
             <i class="fas fa-clipboard-list mr-2"></i> Inventarios
         </h1>
-        <a data-toggle="modal" data-target="#seleccionarPropiedad" class="btn btn-success btn-sm">
+        <a href="{{ route('inventarios.diligenciar') }}" class="btn btn-success btn-sm">
             <i class="fas fa-plus mr-1"></i> Diligenciar inventario
         </a>
+        {{-- <a data-toggle="modal" data-target="#seleccionarPropiedad" class="btn btn-success btn-sm">
+            <i class="fas fa-plus mr-1"></i> Diligenciar inventario
+        </a> --}}
     </div>
-    @include('partials.seleccionar-propiedad')
 @stop
 
 @section('content')
@@ -44,8 +46,7 @@
                 <tbody>
                     @foreach ($inventarios as $inventario)
                     @php
-                        $estado     = $inventario->getEstado();
-                        $condominio = \App\Models\Condominio::find($inventario->condominio);
+                        $estado = $inventario->getEstado();
                     @endphp
                     <tr>
                         <td class="align-middle">
@@ -54,6 +55,12 @@
 
                         <td class="align-middle font-weight-bold">
                             {{ $inventario->numero_contrato }}
+                            <div>
+                                <span class="badge {{ $inventario->inventory_type === 'move_out' ? 'badge-secondary' : 'badge-info' }}">{{ $inventario->inventory_type_label }}</span>
+                                @if ($inventario->apartment_id)
+                                    <span class="badge badge-light border" title="Vinculado a su inmueble en PQRS"><i class="fas fa-link"></i></span>
+                                @endif
+                            </div>
                         </td>
 
                         <td class="align-middle">{{ $inventario->arrendatario }}</td>
@@ -63,7 +70,7 @@
                         </td>
 
                         <td class="align-middle">
-                            {{ $condominio?->nombre ?? '—' }}
+                            {{ $condominios[$inventario->condominio] ?? ($inventario->condominio ?: '—') }}
                         </td>
 
                         {{-- Estado --}}
@@ -108,52 +115,62 @@
 
                         {{-- Acciones --}}
                         <td class="align-middle">
-    @switch($estado)
+                            <div class="d-flex justify-content-center align-items-center" style="gap: 6px;">
 
-        @case('pendiente_propiedad')
-            <a href="{{ route('informacionPropiedad', $inventario) }}"
-               class="badge badge-success">
-                <i class="fas fa-arrow-right mr-1"></i> Continuar
-            </a>
-            @break
+                                {{-- Ver --}}
+                                <a href="{{ route('view-document', $inventario) }}"
+                                class="btn btn-sm btn-primary"
+                                target="_blank"
+                                title="Ver">
+                                    <i class="fas fa-eye"></i>
+                                </a>
 
-        @case('pendiente_habitaciones')
-            <a href="{{ route('informacionHabitaciones', $inventario) }}"
-               class="badge badge-success">
-                <i class="fas fa-arrow-right mr-1"></i> Continuar
-            </a>
-            @break
+                                {{-- Descargar --}}
+                                <a href="{{ route('download-document', $inventario) }}"
+                                class="btn btn-sm btn-success"
+                                target="_blank"
+                                title="Descargar">
+                                    <i class="fas fa-cloud-download-alt"></i>
+                                </a>
 
-        @case('pendiente_firma')
-            <a href="{{ route('view-document', $inventario) }}"
-               class="badge badge-primary"
-               target="_blank">
-                <i class="fas fa-eye mr-1"></i> Ver
-            </a>
+                                {{-- Editar y firmar: solo el agente dueño o quien tenga inventories.edit-any --}}
+                                @can('update', $inventario)
+                                    <a href="{{ route('inventarios.editar', $inventario) }}"
+                                    class="btn btn-sm btn-warning"
+                                    title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
 
-            <a href="{{ route('download-document', $inventario) }}"
-               class="badge badge-success"
-               target="_blank">
-                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-            </a>
-            @break
+                                    <a href="{{ route('sign-document', $inventario) }}"
+                                    class="btn btn-sm btn-info"
+                                    title="Firmar">
+                                        <i class="fas fa-signature"></i>
+                                    </a>
+                                @endcan
 
-        @default
-            <a href="{{ route('view-document', $inventario) }}"
-               class="badge badge-primary"
-               target="_blank">
-                <i class="fas fa-eye mr-1"></i> Ver
-            </a>
+                                {{-- Incidencias (daños encontrados) y su conversión en PQRS --}}
+                                @if ($inventario->incidents_count)
+                                    <a href="{{ route('inventarios.incidents', $inventario) }}"
+                                    class="btn btn-sm {{ $inventario->pending_incidents_count ? 'btn-danger' : 'btn-outline-secondary' }}"
+                                    title="Incidencias{{ $inventario->pending_incidents_count ? ': ' . $inventario->pending_incidents_count . ' pendientes' : '' }}">
+                                        <i class="fas fa-tools"></i>
+                                        @if ($inventario->pending_incidents_count) {{ $inventario->pending_incidents_count }} @endif
+                                    </a>
+                                @endif
 
-            <a href="{{ route('download-document', $inventario) }}"
-               class="badge badge-success"
-               target="_blank">
-                <i class="fas fa-cloud-download-alt mr-1"></i> Descargar
-            </a>
-            @break
+                                {{-- Vincular a su inmueble del módulo PQRS --}}
+                                @can('owners.manage')
+                                    <button type="button"
+                                    class="btn btn-sm {{ $inventario->apartment_id ? 'btn-outline-secondary' : 'btn-outline-primary' }}"
+                                    title="{{ $inventario->apartment_id ? 'Vinculado a su inmueble: cambiar' : 'Vincular a un inmueble' }}"
+                                    onclick="Livewire.dispatch('link-inventory', { inventarioId: {{ $inventario->id }} })">
+                                        <i class="fas fa-link"></i>
+                                    </button>
+                                @endcan
 
-    @endswitch
-</td>
+                            </div>
+                        </td>
+
 
                     </tr>
                     @endforeach
@@ -162,10 +179,13 @@
         </div>
     </div>
 
+    @can('owners.manage')
+        <livewire:inventory-apartment-link />
+    @endcan
+
 @stop
 
 @section('css')
-    @livewireStyles
     <style>
         #inventarios thead th { font-size: .82rem; letter-spacing: .04em; font-weight: 700; padding: .85rem .75rem; }
         #inventarios tbody td { vertical-align: middle; font-size: .88rem; }
@@ -179,7 +199,6 @@
 @stop
 
 @section('js')
-    @livewireScripts
     <script>
         $(document).ready(function () {
             $('#inventarios').DataTable({

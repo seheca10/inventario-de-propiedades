@@ -143,6 +143,28 @@
                 @endif
             @endforeach
 
+            @if ($createdTicket)
+                <div class="alert alert-success d-flex align-items-center">
+                    <span>
+                        <i class="fas fa-check-circle mr-1"></i>
+                        Ticket <strong>{{ $createdTicket }}</strong> creado correctamente.
+                    </span>
+                    @if ($createdWhatsapp)
+                        <a href="{{ $createdWhatsapp }}" target="_blank" class="btn btn-xs btn-success ml-3">
+                            <i class="fab fa-whatsapp mr-1"></i> Avisar al arrendatario
+                        </a>
+                    @endif
+                    <button type="button" class="close ml-auto" wire:click="dismissCreated">&times;</button>
+                </div>
+            @endif
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0 font-weight-bold">Tickets PQRS</h5>
+                <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createTicketModal">
+                    <i class="fas fa-plus mr-1"></i> Nuevo ticket
+                </button>
+            </div>
+
             {{-- Filtros --}}
             <div class="row mb-3 align-items-end">
                 <div class="col-md-4 mb-2 mb-md-0">
@@ -154,12 +176,12 @@
                         </div>
                         <input type="text"
                                class="form-control border-left-0"
-                               wire:model.debounce.400ms="search"
+                               wire:model.live.debounce.400ms="search"
                                placeholder="Buscar ticket, arrendatario, contrato...">
                     </div>
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
-                    <select class="form-control form-control-sm" wire:model="status">
+                    <select class="form-control form-control-sm" wire:model.live="status">
                         <option value="">— Todos los estados —</option>
                         @foreach($statusConfig as $st => $cfg)
                             <option value="{{ $st }}">{{ $cfg['label'] }}</option>
@@ -167,7 +189,7 @@
                     </select>
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
-                    <select class="form-control form-control-sm" wire:model="priority">
+                    <select class="form-control form-control-sm" wire:model.live="priority">
                         <option value="">— Prioridad —</option>
                         <option value="low">Baja</option>
                         <option value="medium">Media</option>
@@ -232,6 +254,10 @@
 
                             <td class="align-middle font-weight-bold">
                                 {{ $ticket->ticket_number }}
+                                <br>
+                                <small class="text-muted font-weight-normal" title="Quién reporta · canal">
+                                    {{ $ticket->reporter_type_label }} · {{ $ticket->channel_label }}
+                                </small>
                             </td>
 
                             <td class="align-middle">
@@ -239,11 +265,15 @@
                             </td>
 
                             <td class="align-middle">
-                                <span class="font-weight-bold">{{ $ticket->tenant_name }}</span>
+                                {{-- Radicado sin arrendatario registrado: se muestra lo que digitó quien reportó --}}
+                                <span class="font-weight-bold">{{ $ticket->contact_name ?: '—' }}</span>
+                                @unless ($ticket->tenant)
+                                    <br><span class="badge badge-warning">No registrado</span>
+                                @endunless
                             </td>
 
                             <td class="align-middle">
-                                <small>{{ $ticket->tenant_phone }}</small>
+                                <small>{{ $ticket->contact_phone ?: '—' }}</small>
                             </td>
 
                             {{-- Prioridad --}}
@@ -325,6 +355,21 @@
 
         </div>
     </div>
+
+    {{-- MODAL: CREAR TICKET --}}
+    <div class="modal fade" id="createTicketModal" tabindex="-1" role="dialog" data-backdrop="static" wire:ignore>
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                @livewire('pqrs.admin-create-form')
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('close-create-modal', () => {
+            $('#createTicketModal').modal('hide');
+        });
+    </script>
 
     {{-- CSS del componente --}}
     <style>

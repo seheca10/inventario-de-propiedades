@@ -20,6 +20,8 @@ class PqrstLog extends Model
         'new_values',
         'metadata',
         'source',
+        'on_behalf_of',
+        'on_behalf_reason',
         'ip_address',
         'user_agent',
     ];

@@ -55,7 +55,7 @@
         <tr>
             @foreach ($fila as $campo => $label)
                 <td colspan="3" class="campo">{{ $label }}</td>
-                <td colspan="3"><span class="valor">{{ $bano->$campo ?? '—' }}</span></td>
+                <td colspan="3">{!! \App\Support\DocumentoInventario::estado($bano->$campo ?? '—') !!}</td>
             @endforeach
             {{-- Si la fila tiene solo 1 campo (último impar), rellenar --}}
             @if (count($fila) === 1)

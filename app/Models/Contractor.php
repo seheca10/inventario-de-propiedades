@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Contractor extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\RegistraActividad;
 
     protected $table = 'contractors';
 

@@ -1,179 +1,91 @@
-@php $ticket = $work->ticket; @endphp
+{{-- Cotización del contratista. Variables: $trabajo (App\Support\TrabajoContratista), $tarifaAdministrativa. --}}
+@php
+    $ticket = $trabajo->ticket;
+    $pesos = fn ($valor) => '$' . number_format((float) $valor, 0, ',', '.');
+@endphp
 
-<div class="modal fade" id="modalQuote-{{ $ticket->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+<div class="modal fade" id="modalQuote-{{ $ticket->id }}" tabindex="-1" role="dialog" aria-labelledby="modalQuoteLabel-{{ $ticket->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
         <div class="modal-content">
-
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">
-                    <i class="fas fa-file-invoice-dollar mr-2"></i>
-                    Generar Cotización — Ticket #{{ $ticket->ticket_number }}
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalQuoteLabel-{{ $ticket->id }}">
+                    <i class="fas fa-file-invoice-dollar mr-2"></i> Cotización · {{ $ticket->ticket_number }}
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal">
-                    <span>&times;</span>
-                </button>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
             </div>
 
-            <form action="{{ route('contractors.quote-ticket', $ticket->id) }}"
-                  method="POST"
-                  enctype="multipart/form-data">
+            <form action="{{ route('contractors.quote-ticket', $ticket) }}" method="POST" enctype="multipart/form-data"
+                  data-cotizacion data-tarifa="{{ $tarifaAdministrativa }}">
                 @csrf
-                <input type="hidden" name="ticket_id"     value="{{ $ticket->id }}">
-                <input type="hidden" name="contractor_id" value="{{ $contractor->id }}">
-
                 <div class="modal-body">
-                    <div class="row">
+                    <p class="ct-muted small mb-3">
+                        La cotización le llega al <b>propietario</b> para que la apruebe. Sé específico: qué vas a reparar y qué materiales incluye.
+                    </p>
 
-                        {{-- Descripción --}}
-                        <div class="col-md-12 mb-3">
-                            <label class="form-label">Descripción del trabajo y materiales</label>
-                            <textarea name="description"
-                                      class="form-control"
-                                      rows="4"
-                                      placeholder="Detalle aquí qué reparaciones realizará y qué materiales incluye..."
-                                      required></textarea>
-                            <small class="text-muted">Sea lo más específico posible para facilitar la aprobación.</small>
+                    @if ($trabajo->cotizacionRechazada)
+                        <div class="ct-rechazo mb-3">
+                            <b>Cotización anterior rechazada:</b> {{ $pesos($trabajo->cotizacionRechazada->total_amount) }}
+                            @if ($trabajo->cotizacionRechazada->rejection_reason)
+                                <div>Motivo del propietario: {{ $trabajo->cotizacionRechazada->rejection_reason }}</div>
+                            @endif
                         </div>
+                    @endif
 
-                        {{-- Mano de obra --}}
-                        <div class="col-md-6 mb-3">
-                            <label>Costo Mano de Obra ($)</label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">
-                                        <i class="fas fa-hand-holding-usd"></i>
-                                    </span>
-                                </div>
-                                <input type="number"
-                                       name="labor_cost"
-                                       id="labor-{{ $ticket->id }}"
-                                       class="form-control cost-input-{{ $ticket->id }}"
-                                       step="0.01" min="0"
-                                       placeholder="0.00"
-                                       required>
-                            </div>
-                        </div>
+                    @if ($diagnostico = $trabajo->diagnostico())
+                        <details class="ct-desc mb-3">
+                            <summary>Tu diagnóstico</summary>
+                            <p>{{ $diagnostico }}</p>
+                        </details>
+                    @endif
 
-                        {{-- Materiales --}}
-                        <div class="col-md-6 mb-3">
-                            <label>Costo Materiales ($)</label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">
-                                        <i class="fas fa-tools"></i>
-                                    </span>
-                                </div>
-                                <input type="number"
-                                       name="material_cost"
-                                       id="material-{{ $ticket->id }}"
-                                       class="form-control cost-input-{{ $ticket->id }}"
-                                       step="0.01" min="0"
-                                       placeholder="0.00"
-                                       required>
-                            </div>
-                        </div>
-
-                        {{-- Costos administrativos --}}
-                        <div class="col-md-6 mb-3">
-                            <label>Costos administrativos ($)</label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text">
-                                        <i class="fas fa-tools"></i>
-                                    </span>
-                                </div>
-                                
-                                @php
-                                    $adminFee = App\Models\SystemSetting::get('quote_administrative_fee', 20000);
-                                @endphp
-
-                                <input type="number"
-                                    name="administrative_cost"
-                                    id="administrative-{{ $ticket->id }}"
-                                    class="form-control cost-input-{{ $ticket->id }}"
-                                    placeholder="0.00"
-                                    value="{{ $adminFee }}"
-                                    step="0.01"
-                                    required
-                                    readonly
-                                >
-                            </div>
-                        </div>
-
-                        {{-- Total calculado --}}
-                        <div class="col-md-12 mb-3">
-                            <div class="alert alert-info d-flex justify-content-between align-items-center">
-                                <strong>TOTAL ESTIMADO:</strong>
-                                <h4 class="mb-0">
-                                    $ <span id="total-{{ $ticket->id }}">0.00</span>
-                                </h4>
-                                <input type="hidden"
-                                       name="total_amount"
-                                       id="total-input-{{ $ticket->id }}"
-                                       value="0">
-                            </div>
-                        </div>
-
-                        {{-- Adjunto opcional --}}
-                        <div class="col-md-12">
-                            <label>Adjuntar Cotización Formal (Opcional — PDF/JPG)</label>
-                            <div class="custom-file">
-                                <input type="file"
-                                       name="pdf_path"
-                                       class="custom-file-input"
-                                       id="customFile-{{ $ticket->id }}"
-                                       accept=".pdf,.jpg,.jpeg,.png">
-                                <label class="custom-file-label" for="customFile-{{ $ticket->id }}">
-                                    Seleccionar archivo...
-                                </label>
-                            </div>
-                        </div>
-
+                    <div class="form-group">
+                        <label for="desc-{{ $ticket->id }}">Trabajo a realizar y materiales <span class="text-danger">*</span></label>
+                        <textarea name="description" id="desc-{{ $ticket->id }}" class="form-control" rows="4" required
+                                  placeholder="Ej. Cambio de sifón y empaque del lavaplatos. Incluye sifón PVC 1 1/2, cinta teflón y silicona.">{{ old('description') }}</textarea>
                     </div>
-                </div>{{-- /modal-body --}}
 
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
-                        Cancelar
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-paper-plane mr-1"></i> Enviar al Arrendatario
-                    </button>
+                    <div class="form-row">
+                        <div class="form-group col-sm-6">
+                            <label for="labor-{{ $ticket->id }}">Mano de obra <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend"><span class="input-group-text">$</span></div>
+                                <input type="number" name="labor_cost" id="labor-{{ $ticket->id }}" class="form-control" inputmode="numeric" min="0" step="1" placeholder="0" required value="{{ old('labor_cost') }}">
+                            </div>
+                        </div>
+                        <div class="form-group col-sm-6">
+                            <label for="material-{{ $ticket->id }}">Materiales <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend"><span class="input-group-text">$</span></div>
+                                <input type="number" name="material_cost" id="material-{{ $ticket->id }}" class="form-control" inputmode="numeric" min="0" step="1" placeholder="0" required value="{{ old('material_cost') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ct-total">
+                        <div class="d-flex justify-content-between small ct-muted">
+                            <span>Tarifa administrativa de la inmobiliaria</span>
+                            <span>{{ $pesos($tarifaAdministrativa) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <b>Total para el propietario</b>
+                            <span class="ct-total-valor" data-total>{{ $pesos($tarifaAdministrativa) }}</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group mt-3 mb-0">
+                        <label for="customFile-{{ $ticket->id }}">Cotización formal <span class="ct-muted">(opcional · PDF o foto, máx. 2 MB)</span></label>
+                        <div class="custom-file">
+                            <input type="file" name="pdf_path" class="custom-file-input" id="customFile-{{ $ticket->id }}" accept=".pdf,.jpg,.jpeg,.png">
+                            <label class="custom-file-label" for="customFile-{{ $ticket->id }}" data-browse="Buscar">Seleccionar archivo...</label>
+                        </div>
+                    </div>
                 </div>
 
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn ct-btn-primario"><i class="fas fa-paper-plane mr-1"></i> Enviar al propietario</button>
+                </div>
             </form>
         </div>
     </div>
 </div>
-
-{{--
-    CAMBIO: El <script> se mantiene igual pero usa $ticket->id en vez de
-    $work->ticket->id para mayor legibilidad. La lógica es idéntica al original.
---}}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const laborInput    = document.getElementById('labor-{{ $ticket->id }}');
-    const materialInput = document.getElementById('material-{{ $ticket->id }}');
-    const administrativeInput = document.getElementById('administrative-{{ $ticket->id }}');
-    const totalDisplay  = document.getElementById('total-{{ $ticket->id }}');
-    const totalInput    = document.getElementById('total-input-{{ $ticket->id }}');
-
-    function calculateTotal() {
-        const labor    = parseFloat(laborInput.value)    || 0;
-        const material = parseFloat(materialInput.value) || 0;
-        const administrative = parseFloat(administrativeInput.value) || 0;
-        const total    = labor + material + administrative;
-
-        totalDisplay.innerText = total.toLocaleString('es-CO', { minimumFractionDigits: 2 });
-        totalInput.value       = total.toFixed(2);
-    }
-
-    laborInput.addEventListener('input', calculateTotal);
-    materialInput.addEventListener('input', calculateTotal);
-
-    document.getElementById('customFile-{{ $ticket->id }}')
-        .addEventListener('change', function (e) {
-            e.target.nextElementSibling.innerText = e.target.files[0]?.name ?? 'Seleccionar archivo...';
-        });
-});
-</script>

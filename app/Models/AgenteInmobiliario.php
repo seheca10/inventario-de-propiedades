@@ -10,9 +10,8 @@ class AgenteInmobiliario extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $dates = ['deleted_at'];
-
-    protected $table = 'agente_inmobiliairios';
+    // Laravel usará 'agente_inmobiliarios' por convención después del rename de tabla
+    // protected $table = 'agente_inmobiliairios'; ← removido para usar convención
 
     protected $fillable = [
         'id',

@@ -12,11 +12,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
+        [x-cloak] { display: none !important; }
         body {
             font-family: 'Inter', sans-serif;
         }
     </style>
-    @livewireStyles()
 </head>
 <body class="h-full antialiased">
 
@@ -39,9 +39,9 @@
         </div>
 
         @livewire('pqrs.create-form')
+        @include('partials.pqrs.fotos.compresor')
 
     </div>
 
-    @livewireScripts
 </body>
 </html>

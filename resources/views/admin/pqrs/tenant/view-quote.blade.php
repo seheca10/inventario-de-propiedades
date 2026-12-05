@@ -28,16 +28,14 @@
             <div class="card quote-card">
                 <div class="card-body p-4">
                     
-                    @if(session('success'))
-                        <div class="alert alert-success">{{ session('success') }}</div>
-                    @endif
+                    @include('partials.flash-messages')
 
                     <h4 class="mb-4"><i class="fas fa-info-circle text-primary mr-2"></i>Detalles del Trabajo</h4>
                     
                     <div class="row mb-4">
                         <div class="col-sm-6">
                             <p class="mb-0 text-muted">Contrato</p>
-                            <p class="font-weight-bold">{{ $ticket->contract_number }}</p>
+                            <p class="font-weight-bold">{{ $ticket->contract_number ?: $ticket->ticket_number }}</p>
                         </div>
                         <div class="col-sm-6">
                             <p class="mb-0 text-muted">Categoría</p>
@@ -74,10 +72,10 @@
                         <span class="price-tag">$ {{ number_format($quote->total_amount, 0, ',', '.') }} COP</span>
                     </div>
 
-                    @if($quote->status == 'pending')
+                    @if($quote->status == 'pending' && $ticket->status === 'quoted')
                         <div class="mt-5 row">
                             <div class="col-md-6 mb-2">
-                                <form action="{{ route('pqrs.quote.approve', $quote->id) }}" method="POST">
+                                <form action="{{ route('pqrs.public.quote.approve', $quoteToken) }}" method="POST">
                                     @csrf
                                     <button type="submit" class="btn btn-approve btn-block shadow">
                                         <i class="fas fa-check-circle mr-2"></i> Aprobar Cotización
@@ -95,9 +93,19 @@
                             <div class="alert alert-info mt-4 text-center">
                                 Esta cotización ya se encuentra: <strong>{{ strtoupper($quote->status_label) }}</strong>
                             </div>
+                            @if ($ticket->wasManagedByAgency('approve_quote'))
+                                <p class="small text-muted mb-0"><i class="fas fa-user-shield mr-1"></i>Gestionado por la inmobiliaria.</p>
+                            @endif
                         @elseif($quote->status === 'rejected')
                             <div class="alert alert-danger mt-4 text-center">
                                 Esta cotización se encuentra: <strong>{{ strtoupper($quote->status_label) }}</strong>
+                            </div>
+                            @if ($ticket->wasManagedByAgency('reject_quote'))
+                                <p class="small text-muted mb-0"><i class="fas fa-user-shield mr-1"></i>Gestionado por la inmobiliaria.</p>
+                            @endif
+                        @else
+                            <div class="alert alert-secondary mt-4 text-center">
+                                Esta cotización ya no está vigente (fue reemplazada por una más reciente).
                             </div>
                         @endif
                     @endif
@@ -115,7 +123,7 @@
 <div class="modal fade" id="modalReject" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form action="{{ route('pqrs.quote.reject', $quote->id) }}" method="POST">
+            <form action="{{ route('pqrs.public.quote.reject', $quoteToken) }}" method="POST">
                 @csrf
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title">Rechazar Cotización</h5>
