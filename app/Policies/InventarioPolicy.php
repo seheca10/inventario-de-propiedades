@@ -25,4 +25,14 @@ class InventarioPolicy
         return $user->can('inventories.edit-any')
             || (int) $inventario->user_id === (int) $user->id;
     }
+
+    /**
+     * Un inventario con incidencias convertidas en PQRS no se elimina: se
+     * rompería la trazabilidad del ticket con su origen (spec sprint 7).
+     */
+    public function delete(User $user, Inventario $inventario): bool
+    {
+        return $user->can('inventories.delete')
+            && ! $inventario->incidents()->where('status', \App\Models\InventoryIncident::STATUS_CONVERTED)->exists();
+    }
 }

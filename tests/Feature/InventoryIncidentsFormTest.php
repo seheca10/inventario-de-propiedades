@@ -197,7 +197,8 @@ class InventoryIncidentsFormTest extends TestCase
             ->assertRedirect(route('inventarios.index'));
 
         $guardadas = Inventario::firstOrFail()->incidents->keyBy('uuid');
-        $this->assertSame('pending', $guardadas[$puerta]->status);
+        $this->assertSame('converted', $guardadas[$puerta]->status); // "Crear PQRS" se convierte al guardar
+        $this->assertNotNull($guardadas[$puerta]->pqrs_ticket_id);
         $this->assertSame('Puerta dañada', $guardadas[$puerta]->issue_type);
         $this->assertSame('Habitación Adicional 1 › Puerta', $guardadas[$puerta]->location_label);
         $this->assertSame($this->agente->id, $guardadas[$puerta]->created_by);

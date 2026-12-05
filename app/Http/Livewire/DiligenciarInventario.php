@@ -11,6 +11,7 @@ use App\Models\InventoryTemplate;
 use App\Models\InventoryIncident;
 use App\Services\Inventarios\InventarioFormulario;
 use App\Services\Inventarios\InventoryIncidentForm;
+use App\Services\Inventarios\InventoryIncidentService;
 use App\Services\Inventarios\InventoryPropertyResolver;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -606,6 +607,7 @@ class DiligenciarInventario extends Component
         }
 
         $vinculo = $this->vincularInmueble($inventario);
+        $vinculo .= $this->convertirIncidencias($inventario);
 
         $this->dispatch('inventario-respaldo-limpiar', ...['borradorId' => (int) $this->borradorId]);
         session()->flash('success', ($existente
@@ -613,6 +615,36 @@ class DiligenciarInventario extends Component
             : 'Inventario guardado. Ya puedes generar el documento para firmas.') . $vinculo);
 
         return redirect()->route('inventarios.index')->with('inventario_guardado', $inventario->id);
+    }
+
+    /**
+     * Crea los PQRS de las incidencias marcadas "Crear PQRS". Va después de
+     * guardar: si una falla, queda pendiente en la bandeja y se avisa.
+     */
+    private function convertirIncidencias(Inventario $inventario): string
+    {
+        if (! $this->puedeDecidirIncidencias()) {
+            return '';
+        }
+
+        $marcadas = collect($this->incidencias)
+            ->filter(fn ($i) => $i['status'] === InventoryIncident::STATUS_PENDING && ($i['decision'] ?? null) === InventoryIncidentForm::DECISION_CONVERT)
+            ->keys()
+            ->all();
+
+        $resultado = app(InventoryIncidentService::class)->convertMarked($inventario, $marcadas, Auth::user());
+        $texto = '';
+
+        if ($resultado['tickets'] !== []) {
+            $radicados = collect($resultado['tickets'])->pluck('ticket_number')->implode(', ');
+            $texto .= count($resultado['tickets']) === 1 ? " Se creó el PQRS {$radicados}." : " Se crearon los PQRS {$radicados}.";
+        }
+
+        if ($resultado['failed'] !== []) {
+            $texto .= ' No se pudo crear el PQRS de: ' . implode('; ', $resultado['failed']) . '. Quedó pendiente en las incidencias del inventario.';
+        }
+
+        return $texto;
     }
 
     /**

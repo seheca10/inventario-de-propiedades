@@ -148,6 +148,16 @@
                                     </a>
                                 @endcan
 
+                                {{-- Incidencias (daños encontrados) y su conversión en PQRS --}}
+                                @if ($inventario->incidents_count)
+                                    <a href="{{ route('inventarios.incidents', $inventario) }}"
+                                    class="btn btn-sm {{ $inventario->pending_incidents_count ? 'btn-danger' : 'btn-outline-secondary' }}"
+                                    title="Incidencias{{ $inventario->pending_incidents_count ? ': ' . $inventario->pending_incidents_count . ' pendientes' : '' }}">
+                                        <i class="fas fa-tools"></i>
+                                        @if ($inventario->pending_incidents_count) {{ $inventario->pending_incidents_count }} @endif
+                                    </a>
+                                @endif
+
                                 {{-- Vincular a su inmueble del módulo PQRS --}}
                                 @can('owners.manage')
                                     <button type="button"

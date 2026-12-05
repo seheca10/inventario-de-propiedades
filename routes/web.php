@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
 
     Route::middleware('can:inventories.list')->group(function () {
         Route::get('inventarios', [InventarioController::class, 'index'])->name('inventarios.index');
+        Route::get('inventarios/{inventario}/incidencias', [InventarioController::class, 'incidents'])->name('inventarios.incidents');
         Route::get('observaciones-inventarios', [ObservacionAdicionalController::class, 'index'])->name('observaciones-inventarios.index');
         Route::get('show/observation/inventory/{inventario}', [InventarioController::class, 'verObservaciones'])->name('ver-observacion');
         Route::get('view-signed-document/{inventario}', [FirmaInventarioController::class, 'viewSignedDocument'])->name('view-document');

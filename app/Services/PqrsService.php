@@ -9,6 +9,8 @@ use App\Mail\PqrsTicketCreated;
 use App\Mail\QuoteReadyForApproval;
 use App\Models\Apartment;
 use App\Models\Contractor;
+use App\Models\Inventario;
+use App\Models\InventoryIncident;
 use App\Models\PqrsTicket;
 use App\Models\PqrstLog;
 use App\Models\Tenant;
@@ -20,6 +22,7 @@ use App\Models\TicketRating;
 use App\Models\TicketSchedule;
 use App\Models\User;
 use App\Models\VisitScheuldeReport;
+use App\Services\Inventarios\InventoryPropertyResolver;
 use App\Services\Pqrs\PqrsWorkflow;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Http\UploadedFile;
@@ -165,6 +168,98 @@ class PqrsService
         });
 
         $this->notify($ticket->contact_email, new PqrsTicketCreated($ticket));
+
+        return $ticket;
+    }
+
+    /**
+     * Radicación desde una incidencia de inventario (spec sprint 7). Único punto
+     * de conversión: lo usan el guardado del inventario y la bandeja de pendientes.
+     *
+     * Reporta la inmobiliaria por el canal "inventario", así que el ticket nace
+     * en gestión interna. Si el inventario está vinculado a su inmueble, nace
+     * validado; si no, nace creado con la dirección del inventario y el operador
+     * lo vincula al validarlo. Las fotos de la incidencia pasan como fotos del daño.
+     */
+    public function createFromInventoryIncident(InventoryIncident $incident, User $user): PqrsTicket
+    {
+        $ticket = DB::transaction(function () use ($incident, $user) {
+            $incident = InventoryIncident::whereKey($incident->id)->lockForUpdate()->firstOrFail();
+
+            if ($incident->status !== InventoryIncident::STATUS_PENDING || $incident->pqrs_ticket_id) {
+                throw new InvalidPqrsTransition('Esta incidencia ya fue convertida o descartada.');
+            }
+
+            if (blank($incident->description) || blank($incident->category) || blank($incident->issue_type)) {
+                throw new InvalidPqrsTransition('Para crear el PQRS la incidencia necesita descripción, categoría y tipo de daño.');
+            }
+
+            $inventario = $incident->inventario;
+            app(InventoryPropertyResolver::class)->linkOnSave($inventario);
+            $inventario->refresh();
+
+            $apartment = $inventario->apartment;
+            // El arrendatario solo se asocia si vive en ese inmueble: aquí no se tocan datos maestros.
+            $tenant = $apartment && $inventario->tenant_id
+                ? $apartment->tenants()->where('tenants.id', $inventario->tenant_id)->wherePivot('active', true)->first()
+                : null;
+            $condominio = trim((string) $inventario->condominio);
+
+            $ticket = PqrsTicket::create([
+                'source' => PqrsTicket::SOURCE_STAFF,
+                'channel' => PqrsTicket::CHANNEL_INVENTORY,
+                'reporter_type' => PqrsTicket::REPORTER_AGENCY,
+                'created_by' => $user->id,
+                'category' => $incident->category,
+                'issue_type' => $incident->issue_type,
+                'priority' => $incident->priority ?: config('pqrs.default_priority', 'medium'),
+                'cost_bearer' => $incident->cost_bearer,
+                'description' => trim($incident->description) . "\n\n" . $this->inventoryOriginNote($incident, $inventario),
+                'contract_number' => $inventario->numero_contrato ?: null,
+                'apartment_id' => $apartment?->id,
+                'owner_id' => $apartment?->owner_id,
+                'condominio_id' => $apartment?->condominio_id ?? (ctype_digit($condominio) ? (int) $condominio : null),
+                'tenant_id' => $tenant?->id,
+                'reported_block' => $apartment ? $apartment->bloque : ($inventario->torre ?: null),
+                'reported_unit' => $apartment ? $apartment->numero_apartamento : ($inventario->numero_apartamento ?: null),
+                'reporter_name' => $tenant?->name ?? ($inventario->arrendatario ?: null),
+                'reporter_document' => $tenant?->document_number ?? ($inventario->numero_identificacion_arrendatario ?: null),
+                'reporter_email' => $tenant?->email ?? ($inventario->corre_electronico_arrendatario ?: null),
+                'reporter_phone' => $tenant?->phone,
+            ]);
+
+            // Reporta la inmobiliaria: nace en gestión interna (también en una recepción).
+            $this->applyInternalManagementRule($ticket);
+            if ($inventario->inventory_type === Inventario::TYPE_MOVE_OUT && ! $ticket->managed_internally) {
+                $ticket->update(['managed_internally' => true]);
+            }
+
+            $this->logCreation($ticket, $user, sprintf(
+                'Radicado desde el inventario de %s #%d (%s) por %s.',
+                mb_strtolower($inventario->inventory_type_label),
+                $inventario->id,
+                $incident->location_label,
+                $user->name
+            ));
+
+            $this->copyIncidentPhotos($incident, $ticket, $user);
+
+            $incident->forceFill([
+                'status' => InventoryIncident::STATUS_CONVERTED,
+                'pqrs_ticket_id' => $ticket->id,
+                'decided_by' => $user->id,
+                'decided_at' => now(),
+            ])->save();
+
+            return $apartment
+                ? $this->workflow->apply($ticket, 'validate', $user, ['origin' => 'inventory_incident'])
+                : $ticket;
+        });
+
+        // Solo se avisa a un arrendatario registrado en el inmueble.
+        if ($ticket->tenant_id) {
+            $this->notify($ticket->contact_email, new PqrsTicketCreated($ticket));
+        }
 
         return $ticket;
     }
@@ -751,6 +846,43 @@ class PqrsService
                 'file_type' => $file->getMimeType(),
                 'stage' => $stage,
                 'uploaded_by' => mb_substr($uploadedBy, 0, 190),
+            ]);
+        }
+    }
+
+    /** "Detectado en el inventario de entrega #12 del 2026-12-04 — Cocina › Puerta (estado: Malo)." */
+    private function inventoryOriginNote(InventoryIncident $incident, Inventario $inventario): string
+    {
+        return sprintf(
+            'Detectado en el inventario de %s #%d del %s — %s%s.',
+            mb_strtolower($inventario->inventory_type_label),
+            $inventario->id,
+            $inventario->fecha ? substr((string) $inventario->fecha, 0, 10) : 's. f.',
+            $incident->location_label,
+            $incident->item_condition ? " (estado: {$incident->item_condition})" : ''
+        );
+    }
+
+    /** Copia las fotos de la incidencia al ticket como fotos del daño (las ve el técnico). */
+    private function copyIncidentPhotos(InventoryIncident $incident, PqrsTicket $ticket, User $user): void
+    {
+        $disco = Storage::disk('public');
+
+        foreach (array_slice($incident->photos ?? [], 0, TicketAttachment::MAX_REPORT_PHOTOS) as $foto) {
+            if (! is_string($foto) || ! $disco->exists($foto)) {
+                continue;
+            }
+
+            $destino = "tickets/{$ticket->id}/damage/" . Str::random(8) . '-' . basename($foto);
+            $disco->copy($foto, $destino);
+
+            TicketAttachment::create([
+                'pqrs_ticket_id' => $ticket->id,
+                'original_name' => mb_substr(basename($foto), 0, 190),
+                'file_path' => $destino,
+                'file_type' => $disco->mimeType($destino) ?: null,
+                'stage' => TicketAttachment::STAGE_REPORT,
+                'uploaded_by' => mb_substr($user->name . ' (inventario)', 0, 190),
             ]);
         }
     }

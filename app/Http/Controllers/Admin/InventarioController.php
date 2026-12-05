@@ -19,6 +19,10 @@ class InventarioController extends Controller
     public function index()
     {
         $inventarios = Inventario::with(['propiedad.habitaciones', 'propiedad.observaciones', 'firma'])
+            ->withCount([
+                'incidents',
+                'incidents as pending_incidents_count' => fn ($q) => $q->where('status', 'pending'),
+            ])
             ->orderBy('created_at', 'desc')
             // Desempate estable: con fechas iguales (p. ej. datos migrados) la
             // paginación repetía u omitía inventarios entre páginas.
@@ -29,6 +33,12 @@ class InventarioController extends Controller
         $condominios = Condominio::withTrashed()->pluck('nombre', 'id');
 
         return view('inventarios.index', compact('inventarios', 'condominios'));
+    }
+
+    /** Incidencias del inventario y bandeja de pendientes (sprint 7). */
+    public function incidents(Inventario $inventario)
+    {
+        return view('inventarios.incidencias', compact('inventario'));
     }
 
     public function verObservaciones(Inventario $inventario)

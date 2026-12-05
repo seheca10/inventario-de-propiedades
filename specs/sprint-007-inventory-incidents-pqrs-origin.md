@@ -4,7 +4,7 @@
 
 - **Sprint**: 7
 - **Título**: Vincular inventarios con PQRS y registrar el origen de cada ticket
-- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–6 hechos.
+- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–7 hechos.
 - **Objetivo**: Que todo daño detectado al diligenciar un inventario pueda convertirse en un ticket PQRS sin volver a digitarlo, con trazabilidad completa en ambos sentidos (inventario ↔ ticket ↔ inmueble), y que cada ticket diga **quién** lo reportó y **por qué canal** entró.
 - **Métrica de éxito**: el 100 % de las incidencias confirmadas en un inventario terminan con un ticket o con un descarte justificado; desde cualquier ticket se llega al inventario que lo originó y viceversa, y la línea de tiempo muestra creación → seguimiento → finalización → cierre.
 
@@ -151,7 +151,8 @@ Servicio nuevo `App\Services\Inventarios\InventoryIncidentService` (o el método
 4. Copia las fotos de la incidencia como `TicketAttachment` con `stage = report` (fotos del daño, las que ve el técnico).
 5. Registra la creación en `pqrst_logs`: "Radicado desde el inventario de {tipo} #{id} ({sección} › {ítem}) por {usuario}."
 6. Marca la incidencia `converted` con `pqrs_ticket_id`, `decided_by` y `decided_at`.
-7. Envía las notificaciones (ver P4) después del commit; un correo fallido no revierte nada.
+7. Envía el correo de radicado solo si el ticket quedó con un arrendatario registrado en el inmueble, después del commit; un correo fallido no revierte nada. Como reporta la inmobiliaria, el ticket nace en gestión interna (también en una recepción).
+8. **Bandeja de pendientes**: página "Incidencias del inventario" (`inventarios.incidents`), con acceso desde el listado (botón con el número de pendientes). Ahí se completan, convierten o descartan las pendientes y se ve el historial de las decididas.
 
 ## Origen en los demás puntos de radicación
 
