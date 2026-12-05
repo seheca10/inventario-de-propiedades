@@ -46,7 +46,7 @@
                             </h6>
 
                             <small class="text-muted">
-                                Datos de ubicación del apartamento
+                                Condominio, agrupación y unidad
                             </small>
                         </div>
                     </div>
@@ -85,47 +85,52 @@
                             @enderror
                         </div>
 
-                        {{-- BLOQUE --}}
+                        {{-- AGRUPACIÓN (Torre, Bloque, Manzana, Interior o ninguna) --}}
+                        @php
+                            $agrupaciones = \App\Support\UnitAddress::GROUPING_TYPES;
+                            $unidades = \App\Support\UnitAddress::UNIT_TYPES;
+                            $agrupacionActual = $groupingType ?? 'tower';
+                        @endphp
                         <div class="col-md-6">
-                            <label for="bloque" class="form-label fw-semibold">
-                                Bloque
-                            </label>
-
-                            <input
-                                type="text"
-                                id="bloque"
-                                class="form-control @error('bloque') is-invalid @enderror"
-                                wire:model.live="bloque"
-                                placeholder="Ej. 1"
-                            >
-
-                            @error('bloque')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-                            @enderror
+                            <label for="groupingType" class="form-label fw-semibold">Agrupación</label>
+                            <select id="groupingType" wire:model.live="groupingType" class="form-control @error('groupingType') is-invalid @enderror">
+                                @foreach ($agrupaciones as $valor => $etiqueta)
+                                    <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                                @endforeach
+                                <option value="">Sin agrupación</option>
+                            </select>
+                            @error('groupingType') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
-                        {{-- APARTAMENTO --}}
+                        <div class="col-md-6">
+                            @if ($agrupacionActual !== '')
+                                <label for="bloque" class="form-label fw-semibold">
+                                    {{ $agrupaciones[$agrupacionActual] ?? 'Agrupación' }} N° <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" id="bloque" class="form-control @error('bloque') is-invalid @enderror"
+                                       wire:model="bloque" placeholder="Ej. 3">
+                                @error('bloque') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            @endif
+                        </div>
+
+                        {{-- UNIDAD (Apartamento, Casa, Local...) --}}
+                        <div class="col-md-6">
+                            <label for="unitType" class="form-label fw-semibold">Unidad <span class="text-danger">*</span></label>
+                            <select id="unitType" wire:model.live="unitType" class="form-control @error('unitType') is-invalid @enderror">
+                                @foreach ($unidades as $valor => $etiqueta)
+                                    <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                                @endforeach
+                            </select>
+                            @error('unitType') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+
                         <div class="col-md-6">
                             <label for="apartmentNumber" class="form-label fw-semibold">
-                                Número de apartamento
-                                <span class="text-danger">*</span>
+                                {{ $unidades[$unitType ?? 'apartment'] ?? 'Unidad' }} N° <span class="text-danger">*</span>
                             </label>
-
-                            <input
-                                type="text"
-                                id="apartmentNumber"
-                                class="form-control @error('apartmentNumber') is-invalid @enderror"
-                                wire:model.live="apartmentNumber"
-                                placeholder="Ej. 302"
-                            >
-
-                            @error('apartmentNumber')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-                            @enderror
+                            <input type="text" id="apartmentNumber" class="form-control @error('apartmentNumber') is-invalid @enderror"
+                                   wire:model="apartmentNumber" placeholder="Ej. 401 o 2B">
+                            @error('apartmentNumber') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
 
                     </div>
@@ -155,7 +160,7 @@
                             </h6>
 
                             <small class="text-muted">
-                                Datos de la persona que ocupa la propiedad
+                                Opcional: déjalo vacío si el inmueble está desocupado. Si la cédula ya existe, se usa ese arrendatario.
                             </small>
                         </div>
                     </div>

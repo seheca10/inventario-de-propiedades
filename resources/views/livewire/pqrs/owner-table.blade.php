@@ -138,6 +138,39 @@
         @include('admin.owners.modals.add-property-form')
     @endif
 
+    {{-- Inventarios de esta unidad que aún no estaban vinculados: el operador decide. --}}
+    @if (! empty($suggestedInventories))
+        <div class="alert alert-info shadow-sm">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <i class="fas fa-link mr-1"></i>
+                    <strong>
+                        Encontramos {{ count($suggestedInventories) }} {{ count($suggestedInventories) === 1 ? 'inventario' : 'inventarios' }} de esta unidad.
+                    </strong>
+                    ¿{{ count($suggestedInventories) === 1 ? 'Vincularlo' : 'Vincularlos' }} al inmueble?
+                </div>
+                <button type="button" class="close" wire:click="dismissSuggestions" aria-label="Ignorar">&times;</button>
+            </div>
+            <ul class="list-unstyled mb-0 mt-2">
+                @foreach ($suggestedInventories as $sugerencia)
+                    <li class="d-flex align-items-center justify-content-between border-top pt-2 mt-2" wire:key="sugerencia-{{ $sugerencia['id'] }}">
+                        <span>
+                            {{ $sugerencia['label'] }}
+                            @if ($sugerencia['conflict'])
+                                <span class="badge badge-warning ml-1" title="La cédula del arrendatario del inventario está registrada en otro inmueble">
+                                    <i class="fas fa-exclamation-triangle mr-1"></i>Arrendatario en otro inmueble
+                                </span>
+                            @endif
+                        </span>
+                        <button type="button" class="btn btn-sm btn-primary" wire:click="linkSuggestedInventory({{ $sugerencia['id'] }})">
+                            Vincular
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- ══════════════════════════════════════════════════════════════
          HEADER + BÚSQUEDA
          ══════════════════════════════════════════════════════════════ --}}

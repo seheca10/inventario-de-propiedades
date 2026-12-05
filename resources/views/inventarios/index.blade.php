@@ -148,6 +148,16 @@
                                     </a>
                                 @endcan
 
+                                {{-- Vincular a su inmueble del módulo PQRS --}}
+                                @can('owners.manage')
+                                    <button type="button"
+                                    class="btn btn-sm {{ $inventario->apartment_id ? 'btn-outline-secondary' : 'btn-outline-primary' }}"
+                                    title="{{ $inventario->apartment_id ? 'Vinculado a su inmueble: cambiar' : 'Vincular a un inmueble' }}"
+                                    onclick="Livewire.dispatch('link-inventory', { inventarioId: {{ $inventario->id }} })">
+                                        <i class="fas fa-link"></i>
+                                    </button>
+                                @endcan
+
                             </div>
                         </td>
 
@@ -158,6 +168,10 @@
             </table>
         </div>
     </div>
+
+    @can('owners.manage')
+        <livewire:inventory-apartment-link />
+    @endcan
 
 @stop
 

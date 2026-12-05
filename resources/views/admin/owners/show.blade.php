@@ -72,8 +72,7 @@
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span>
                                             <i class="fas fa-door-open mr-2 text-primary"></i>
-                                            Torre: <span class="text-dark">{{ $apartment->bloque }}</span> | 
-                                            Apto: <span class="text-dark">{{ $apartment->numero_apartamento }}</span> | 
+                                            <span class="text-dark">{{ $apartment->unit_label }}</span> | 
                                             Condominio: <span class="text-muted">{{ $apartment->condominio->nombre }}</span>
                                         </span>
                                         <i class="fas fa-chevron-down text-muted small"></i>

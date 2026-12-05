@@ -157,7 +157,7 @@ class LocalDemoSeeder extends Seeder
                     'bloque' => $block,
                     'numero_apartamento' => $number,
                 ],
-                ['owner_id' => $owners[$ownerIndex]->id]
+                ['owner_id' => $owners[$ownerIndex]->id, 'grouping_type' => 'tower', 'unit_type' => 'apartment']
             );
         }, self::APARTMENTS);
     }

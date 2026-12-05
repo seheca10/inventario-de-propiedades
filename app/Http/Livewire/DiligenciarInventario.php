@@ -72,8 +72,10 @@ class DiligenciarInventario extends Component
         'inventario.condominio' => 'condominio',
         'inventario.direccion' => 'dirección',
         'inventario.numero_inmueble' => 'número de inmueble',
-        'inventario.torre' => 'torre',
-        'inventario.numero_apartamento' => 'apartamento/casa',
+        'inventario.grouping_type' => 'agrupación',
+        'inventario.torre' => 'número de la agrupación',
+        'inventario.unit_type' => 'tipo de unidad',
+        'inventario.numero_apartamento' => 'número de la unidad',
         'inventario.metros' => 'metros m²',
         'inventario.alcobas' => 'alcobas',
         'inventario.banos' => 'baños',
@@ -90,6 +92,7 @@ class DiligenciarInventario extends Component
 
     protected $messages = [
         'required' => 'El campo :attribute es obligatorio.',
+        'required_with' => 'El campo :attribute es obligatorio.',
         'email' => 'El campo :attribute debe ser un correo válido.',
         'numeric' => 'El campo :attribute debe ser numérico.',
         'integer' => 'El campo :attribute debe ser un número entero.',
@@ -516,7 +519,8 @@ class DiligenciarInventario extends Component
 
     private function aplicarEstado(array $estado): void
     {
-        $this->inventario = $estado['inventario'] ?? [];
+        // Los borradores anteriores no traen los campos nuevos (tipo, agrupación, unidad).
+        $this->inventario = array_merge(InventarioFormulario::CAMPOS_GENERALES, $estado['inventario'] ?? []);
         $this->secciones = $estado['secciones'] ?? [];
         $this->valores = $estado['valores'] ?? [];
         $this->observaciones = $estado['observaciones'] ?? [];

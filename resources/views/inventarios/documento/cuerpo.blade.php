@@ -72,7 +72,7 @@
         </tr>
         <tr>
             <td class="k">Dirección</td><td class="v">{{ $siNo($inventario->direccion) }}</td>
-            <td class="k">Torre / Apto</td><td class="v">{{ $siNo($inventario->torre) }} / {{ $siNo($inventario->numero_apartamento) }}</td>
+            <td class="k">Unidad</td><td class="v">{{ $siNo($inventario->unit_label) }}</td>
         </tr>
         <tr>
             <td class="k">Inmueble</td><td class="v">{{ $siNo($inventario->inmueble) }}</td>

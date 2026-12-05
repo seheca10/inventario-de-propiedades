@@ -89,7 +89,7 @@
                                     <option value="">-- Seleccionar apartamento --</option>
                                     @foreach ($apartments as $apartment)
                                         <option value="{{ $apartment->id }}">
-                                            {{ $apartment->condominio?->nombre }} · Bloque {{ $apartment->bloque }} · Apto {{ $apartment->numero_apartamento }}
+                                            {{ $apartment->condominio?->nombre }} · {{ $apartment->unit_label }}
                                         </option>
                                     @endforeach
                                 </select>

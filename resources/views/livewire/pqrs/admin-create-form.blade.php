@@ -256,7 +256,7 @@
                             </option>
                             @foreach ($issue_properties as $property)
                                 <option value="{{ $property->id }}">
-                                    {{ optional($property->condominio)->nombre ?? 'Sin condominio' }} | Bloque: {{ $property->bloque ?? 'N/A' }} | Apartamento: {{ $property->numero_apartamento ?? 'N/A' }}
+                                    {{ optional($property->condominio)->nombre ?? 'Sin condominio' }} | {{ $property->unit_label ?: 'N/A' }}
                                 </option>
                             @endforeach
                         </select>

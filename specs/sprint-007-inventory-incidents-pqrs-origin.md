@@ -4,7 +4,7 @@
 
 - **Sprint**: 7
 - **Título**: Vincular inventarios con PQRS y registrar el origen de cada ticket
-- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–4 hechos.
+- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–5 hechos.
 - **Objetivo**: Que todo daño detectado al diligenciar un inventario pueda convertirse en un ticket PQRS sin volver a digitarlo, con trazabilidad completa en ambos sentidos (inventario ↔ ticket ↔ inmueble), y que cada ticket diga **quién** lo reportó y **por qué canal** entró.
 - **Métrica de éxito**: el 100 % de las incidencias confirmadas en un inventario terminan con un ticket o con un descarte justificado; desde cualquier ticket se llega al inventario que lo originó y viceversa, y la línea de tiempo muestra creación → seguimiento → finalización → cierre.
 
@@ -292,7 +292,7 @@ Para soportar torres, bloques, manzanas, interiores y casas sin agrupación, `ap
 
 1. **Al guardar un inventario** (nuevo o editado).
 2. **Al crear o editar un `Apartment`** (en `OwnerTable`): busca inventarios sin vincular que coincidan y se los muestra al operador ("Encontramos 1 inventario de esta unidad: ¿vincularlo?"). No vincula solo.
-3. **Manualmente, desde el detalle del inventario**: "Vincular a un inmueble", con un buscador condominio → agrupación → unidad. Así se vinculan los 8 inventarios de producción a medida que se registren sus apartamentos.
+3. **Manualmente, desde el listado de inventarios** (botón 🔗, permiso `owners.manage`): "Vincular a un inmueble", con un buscador condominio → agrupación → unidad y la coincidencia exacta sugerida arriba. Una persona puede corregir o quitar un vínculo; el cambio queda en el registro del sistema con el vínculo anterior. Así se vinculan los 8 inventarios de producción a medida que se registren sus apartamentos.
 
 Reglas:
 - Coincidencia **exacta** de `condominio_id` + agrupación + unidad, después de quitar espacios y pasar a mayúsculas. Nada de coincidencias aproximadas: un vínculo equivocado mezclaría el historial de dos inmuebles.

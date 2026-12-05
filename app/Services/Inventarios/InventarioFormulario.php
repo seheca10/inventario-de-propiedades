@@ -14,6 +14,7 @@ use App\Models\ObservacionAdicionalHabitacion;
 use App\Models\Propiedad;
 use App\Models\User;
 use App\Services\SeccionFields;
+use App\Support\UnitAddress;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -75,7 +76,10 @@ class InventarioFormulario
         'direccion' => 'Anillo Vial Km 12 / Anillo vial Km 8',
         'inmueble' => '',
         'numero_inmueble' => '',
+        // Dirección de la unidad (UnitAddress): agrupación ("" = sin agrupación) + unidad.
+        'grouping_type' => 'tower',
         'torre' => '',
+        'unit_type' => 'apartment',
         'numero_apartamento' => '',
         'metros' => '',
         'alcobas' => '',
@@ -212,6 +216,8 @@ class InventarioFormulario
         foreach (self::CAMPOS_GENERALES as $campo => $defecto) {
             $datos[$campo] = $this->normalizarGeneral($campo, $inventario->getAttribute($campo), $defecto);
         }
+        // Sin agrupación se guarda como nulo: no se reemplaza por el valor por defecto.
+        $datos['grouping_type'] = (string) $inventario->grouping_type;
         $datos['fecha'] = $inventario->fecha ? substr((string) $inventario->fecha, 0, 10) : now()->toDateString();
 
         return [
@@ -269,7 +275,9 @@ class InventarioFormulario
             'inventario.condominio' => 'required|string|max:150',
             'inventario.direccion' => 'required|string|max:255',
             'inventario.numero_inmueble' => 'required|string|max:100',
-            'inventario.torre' => 'required|string|max:50',
+            'inventario.grouping_type' => 'nullable|in:' . implode(',', array_keys(UnitAddress::GROUPING_TYPES)),
+            'inventario.torre' => 'required_with:inventario.grouping_type|nullable|string|max:50',
+            'inventario.unit_type' => 'required|in:' . implode(',', array_keys(UnitAddress::UNIT_TYPES)),
             'inventario.numero_apartamento' => 'required|string|max:50',
             'inventario.metros' => 'required|numeric|min:0',
             'inventario.lectura_medidor_luz' => 'required|numeric|min:0',
@@ -394,6 +402,7 @@ class InventarioFormulario
             if (! array_key_exists($datosGenerales['inventory_type'] ?? '', Inventario::TYPES)) {
                 unset($datosGenerales['inventory_type']);
             }
+            $datosGenerales = array_merge($datosGenerales, $this->direccionUnidad($estado['inventario']));
 
             if ($inventario === null) {
                 $inventario = new Inventario();
@@ -424,6 +433,30 @@ class InventarioFormulario
     // =========================================================================
     // Internos
     // =========================================================================
+
+    /**
+     * Agrupación + unidad listas para guardar. Los borradores anteriores a la
+     * dirección generalizada no traen grouping_type: si hay torre, es "Torre".
+     */
+    private function direccionUnidad(array $datos): array
+    {
+        $agrupacion = array_key_exists('grouping_type', $datos)
+            ? (string) $datos['grouping_type']
+            : (filled($datos['torre'] ?? null) ? UnitAddress::GROUPING_TOWER : '');
+
+        if (! array_key_exists($agrupacion, UnitAddress::GROUPING_TYPES)) {
+            $agrupacion = '';
+        }
+
+        $unidad = (string) ($datos['unit_type'] ?? '');
+
+        return [
+            'grouping_type' => $agrupacion === '' ? null : $agrupacion,
+            // La columna `torre` no admite nulos: sin agrupación queda vacía.
+            'torre' => $agrupacion === '' ? '' : trim((string) ($datos['torre'] ?? '')),
+            'unit_type' => array_key_exists($unidad, UnitAddress::UNIT_TYPES) ? $unidad : UnitAddress::UNIT_APARTMENT,
+        ];
+    }
 
     /**
      * @return array<int, string>

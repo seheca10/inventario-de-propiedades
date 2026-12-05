@@ -27,6 +27,7 @@ class Inventario extends Model
 
     protected $attributes = [
         'inventory_type' => self::TYPE_MOVE_IN,
+        'unit_type' => 'apartment',
     ];
 
     protected $fillable = [
@@ -73,6 +74,8 @@ class Inventario extends Model
         'sala_de_tv',
         'calentador_de_gas',
         'inventory_type',
+        'grouping_type',
+        'unit_type',
     ];
 
     public function agenteInmobiliario()
@@ -126,6 +129,12 @@ class Inventario extends Model
     public function tenant()
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /** "Torre 3 · Apto 401". */
+    public function getUnitLabelAttribute(): string
+    {
+        return \App\Support\UnitAddress::label($this->grouping_type, $this->torre, $this->unit_type, $this->numero_apartamento);
     }
 
     public function getInventoryTypeLabelAttribute(): string

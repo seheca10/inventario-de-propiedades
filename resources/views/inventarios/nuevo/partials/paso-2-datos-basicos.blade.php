@@ -152,17 +152,47 @@
                     </div>
                 </div>
 
+                {{-- Dirección de la unidad: agrupación (o ninguna) + unidad. Las etapas son condominios aparte. --}}
+                @php
+                    $agrupaciones = \App\Support\UnitAddress::GROUPING_TYPES;
+                    $unidades = \App\Support\UnitAddress::UNIT_TYPES;
+                    $agrupacion = $inventario['grouping_type'] ?? '';
+                @endphp
                 <div class="ui-grid-2">
                     <div class="ui-field-group">
-                        <label class="ui-label">Torre / Bloque <span class="ui-required">*</span></label>
-                        <input type="text" class="ui-input @error('inventario.torre') is-invalid @enderror" 
-                               wire:model="inventario.torre" placeholder="Ej. Torre A">
-                        @error('inventario.torre') <span class="ui-error-text">{{ $message }}</span> @enderror
+                        <label class="ui-label">Agrupación</label>
+                        <select class="ui-select @error('inventario.grouping_type') is-invalid @enderror" wire:model.live="inventario.grouping_type">
+                            @foreach ($agrupaciones as $valor => $etiqueta)
+                                <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                            @endforeach
+                            <option value="">Sin agrupación</option>
+                        </select>
+                        @error('inventario.grouping_type') <span class="ui-error-text">{{ $message }}</span> @enderror
+                    </div>
+                    @if ($agrupacion !== '')
+                        <div class="ui-field-group">
+                            <label class="ui-label">{{ $agrupaciones[$agrupacion] ?? 'Agrupación' }} N° <span class="ui-required">*</span></label>
+                            <input type="text" class="ui-input @error('inventario.torre') is-invalid @enderror"
+                                   wire:model="inventario.torre" placeholder="Ej. 3">
+                            @error('inventario.torre') <span class="ui-error-text">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
+                </div>
+
+                <div class="ui-grid-2">
+                    <div class="ui-field-group">
+                        <label class="ui-label">Unidad <span class="ui-required">*</span></label>
+                        <select class="ui-select @error('inventario.unit_type') is-invalid @enderror" wire:model.live="inventario.unit_type">
+                            @foreach ($unidades as $valor => $etiqueta)
+                                <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                            @endforeach
+                        </select>
+                        @error('inventario.unit_type') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="ui-field-group">
-                        <label class="ui-label">Apartamento / Casa N° <span class="ui-required">*</span></label>
-                        <input type="text" class="ui-input @error('inventario.numero_apartamento') is-invalid @enderror" 
-                               wire:model="inventario.numero_apartamento" placeholder="Ej. 501">
+                        <label class="ui-label">{{ $unidades[$inventario['unit_type'] ?? 'apartment'] ?? 'Unidad' }} N° <span class="ui-required">*</span></label>
+                        <input type="text" class="ui-input @error('inventario.numero_apartamento') is-invalid @enderror"
+                               wire:model="inventario.numero_apartamento" placeholder="Ej. 401 o 2B">
                         @error('inventario.numero_apartamento') <span class="ui-error-text">{{ $message }}</span> @enderror
                     </div>
                 </div>

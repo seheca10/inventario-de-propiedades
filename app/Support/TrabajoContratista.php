@@ -70,7 +70,7 @@ class TrabajoContratista
     {
         $apto = $this->ticket->apartment;
         $partes = $apto
-            ? [$apto->condominio?->nombre, $apto->bloque ? 'Bloque ' . $apto->bloque : null, $apto->numero_apartamento ? 'Apto ' . $apto->numero_apartamento : null]
+            ? [$apto->condominio?->nombre, $apto->unit_label]
             : [$this->ticket->condominio?->nombre, $this->ticket->reported_block ? 'Bloque ' . $this->ticket->reported_block : null, $this->ticket->reported_unit ? 'Apto ' . $this->ticket->reported_unit : null];
 
         return implode(' · ', array_filter($partes)) ?: null;
