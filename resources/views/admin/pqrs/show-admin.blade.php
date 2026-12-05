@@ -563,7 +563,8 @@
             </div>
             <div class="mt-3 p-3 rounded" style="background:#f8f9fa; border-left:3px solid #dee2e6;">
                 <label class="info-label">Descripción del reporte</label>
-                <p class="mb-0 text-black">{{ $ticket->description ?? 'Sin descripción proporcionada.' }}</p>
+                {{-- Color explícito: en modo oscuro .text-black queda gris claro sobre este fondo claro. --}}
+                <p class="mb-0" style="color:#1f2937; white-space:pre-line;">{{ $ticket->description ?? 'Sin descripción proporcionada.' }}</p>
             </div>
         </div>
     </div>

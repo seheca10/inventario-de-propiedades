@@ -260,7 +260,7 @@ return [
     'dashboard_url' => '/',
     'logout_url' => 'logout',
     'login_url' => 'login',
-    'register_url' => 'register',
+    'register_url' => false, // sin registro público: los usuarios los crea un administrador
     'password_reset_url' => 'password/reset',
     'password_email_url' => 'password/email',
     'profile_url' => false,
@@ -393,7 +393,7 @@ return [
             'can' => 'users.list',
         ],
         [
-            'text' => 'Adminsitración usuarios',
+            'text' => 'Administración de usuarios',
             'icon' => 'fas fa-users',
             'can' => 'users.list',
             'submenu' => [

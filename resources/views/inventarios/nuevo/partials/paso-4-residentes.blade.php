@@ -11,7 +11,7 @@
             <h2>Residentes y vehículos</h2>
             <p>Quiénes vivirán en el inmueble y, si tienen, las placas de sus vehículos.</p>
         </div>
-        <span class="ui-counter-badge">Último paso</span>
+        <span class="ui-counter-badge">Paso 4 de 5</span>
     </header>
 
     <div class="ui-form-sections-grid">

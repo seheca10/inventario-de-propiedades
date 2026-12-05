@@ -823,6 +823,66 @@
         font-size: 0.88rem;
     }
     .text-amber { color: #d97706; }
+    /*
+     * Utilidades que usan las incidencias y los antecedentes (pasos 3 y 5 y el
+     * modal). Este layout no carga Bootstrap, así que se definen aquí.
+     */
+    .d-flex { display: flex; }
+    .d-block { display: block; }
+    .flex-wrap { flex-wrap: wrap; }
+    .align-items-center { align-items: center; }
+    .align-items-start { align-items: flex-start; }
+    .justify-content-between { justify-content: space-between; }
+    .gap-2 { gap: 0.5rem; }
+    .mb-0 { margin-bottom: 0; } .mb-1 { margin-bottom: 0.25rem; } .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 1rem; } .mb-4 { margin-bottom: 1.5rem; }
+    .mt-1 { margin-top: 0.25rem; } .mt-2 { margin-top: 0.5rem; } .mt-3 { margin-top: 1rem; }
+    .mr-1 { margin-right: 0.25rem; } .mr-2 { margin-right: 0.5rem; } .ml-1 { margin-left: 0.25rem; }
+    .p-0 { padding: 0; }
+    .text-left { text-align: left; } .text-center { text-align: center; }
+    .small { font-size: 0.8rem; }
+    .text-muted { color: #64748b; }
+    .text-primary { color: #302c91; }
+    .text-success { color: #059669; }
+    .text-danger { color: #dc2626; }
+    .text-warning { color: #b45309; }
+    .badge {
+        display: inline-flex; align-items: center; gap: 0.25rem;
+        padding: 0.2rem 0.55rem; border-radius: 999px;
+        font-size: 0.72rem; font-weight: 600; line-height: 1.3;
+        background: #e2e8f0; color: #334155;
+    }
+    .badge-success { background: #d1fae5; color: #065f46; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+    .badge-warning { background: #fef3c7; color: #92400e; }
+    .btn {
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        border: 1px solid #e2e8f0; border-radius: 8px; background: #fff;
+        padding: 0.45rem 0.9rem; font: inherit; font-size: 0.85rem; font-weight: 600;
+        color: #1e293b; cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+    .btn-link { background: none; border: 0; padding: 0; font-weight: 600; color: #302c91; }
+    .btn-link:hover { background: none; text-decoration: underline; }
+    .btn-link.text-muted { color: #64748b; font-weight: 500; }
+    .btn-link.text-danger { color: #dc2626; }
+    .btn-link.text-warning { color: #b45309; }
+    .border { border: 1px solid #e2e8f0; }
+    .border-danger { border-color: #fca5a5 !important; }
+    .ui-item-box .btn-link { font-size: 0.78rem; line-height: 1.3; }
+
+    /* Antecedentes del inmueble (inventarios y PQRS anteriores) */
+    .ui-alert-history {
+        display: flex; gap: 0.6rem; align-items: flex-start;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e3a8a;
+        padding: 0.85rem 1.25rem;
+        border-radius: 8px;
+        font-size: 0.88rem;
+    }
+    .ui-alert-history i { color: #2563eb; margin-top: 0.15rem; }
 
     /* Acciones en el banner */
     .ui-banner-actions {

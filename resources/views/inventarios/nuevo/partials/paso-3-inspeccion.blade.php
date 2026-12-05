@@ -24,14 +24,15 @@
 
     {{-- Antecedentes del inmueble (inventarios y PQRS anteriores) --}}
     @if($antecedentes && ($antecedentes['open'] || $antecedentes['resolved'] || $antecedentes['items']))
-        <div class="alert alert-info mb-3">
-            <i class="fas fa-history mr-1"></i>
-            Este inmueble tiene <strong>{{ $antecedentes['open'] }}</strong> {{ $antecedentes['open'] === 1 ? 'ticket abierto' : 'tickets abiertos' }}
+        <div class="ui-alert-history mb-3" role="status">
+            <i class="fas fa-history"></i>
+            <span>Este inmueble tiene <strong>{{ $antecedentes['open'] }}</strong> {{ $antecedentes['open'] === 1 ? 'ticket abierto' : 'tickets abiertos' }}
             y <strong>{{ $antecedentes['resolved'] }}</strong> {{ $antecedentes['resolved'] === 1 ? 'resuelto' : 'resueltos' }}
             desde el último inventario (#{{ $antecedentes['last']->id }}, {{ mb_strtolower($antecedentes['last']->inventory_type_label) }}).
             @if($antecedentes['items'])
                 Los ítems con daños reportados antes muestran qué pasó con ellos.
             @endif
+            </span>
         </div>
     @endif
 

@@ -244,7 +244,7 @@
                     </thead>
                     <tbody style="font-size:.85rem;">
                         @forelse($tickets as $ticket)
-                        <tr class="{{ in_array($ticket->priority, ['critical','high']) && !in_array($ticket->status, ['closed','finished']) ? 'table-danger' : '' }}">
+                        <tr class="{{ in_array($ticket->priority, ['critical','high']) && !in_array($ticket->status, ['closed','finished']) ? 'pqrs-row-urgent' : '' }}">
 
                             <td class="align-middle">
                                 <small class="text-muted">{{ $ticket->created_at->format('d/m/Y') }}</small>
@@ -373,6 +373,9 @@
 
     {{-- CSS del componente --}}
     <style>
+        /* Prioridad alta/crítica abierta: borde rojo (table-danger era ilegible en modo oscuro). */
+        .pqrs-row-urgent > td:first-child { box-shadow: inset 4px 0 0 #dc3545; }
+        .pqrs-row-urgent { background: rgba(220, 53, 69, 0.12); }
         /* KPI Cards */
         .kpi-card {
             border-radius: 12px;
