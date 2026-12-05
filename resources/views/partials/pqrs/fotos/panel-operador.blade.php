@@ -2,7 +2,7 @@
 @php
     use App\Models\TicketAttachment;
 
-    $orden = [TicketAttachment::STAGE_REPORT, TicketAttachment::STAGE_DIAGNOSTIC, TicketAttachment::STAGE_WORK, null];
+    $orden = [TicketAttachment::STAGE_REPORT, TicketAttachment::STAGE_DIAGNOSTIC, TicketAttachment::STAGE_WORK, TicketAttachment::STAGE_AUTHORIZATION, null];
     $grupos = $ticket->attachments->groupBy(fn ($a) => $a->stage ?? '')->sortBy(fn ($_, $etapa) => array_search($etapa ?: null, $orden, true));
     $fotosDano = $ticket->attachments->where('stage', TicketAttachment::STAGE_REPORT);
     $disponibles = TicketAttachment::MAX_REPORT_PHOTOS - $fotosDano->count();

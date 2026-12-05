@@ -93,10 +93,16 @@
                             <div class="alert alert-info mt-4 text-center">
                                 Esta cotización ya se encuentra: <strong>{{ strtoupper($quote->status_label) }}</strong>
                             </div>
+                            @if ($ticket->wasManagedByAgency('approve_quote'))
+                                <p class="small text-muted mb-0"><i class="fas fa-user-shield mr-1"></i>Gestionado por la inmobiliaria.</p>
+                            @endif
                         @elseif($quote->status === 'rejected')
                             <div class="alert alert-danger mt-4 text-center">
                                 Esta cotización se encuentra: <strong>{{ strtoupper($quote->status_label) }}</strong>
                             </div>
+                            @if ($ticket->wasManagedByAgency('reject_quote'))
+                                <p class="small text-muted mb-0"><i class="fas fa-user-shield mr-1"></i>Gestionado por la inmobiliaria.</p>
+                            @endif
                         @else
                             <div class="alert alert-secondary mt-4 text-center">
                                 Esta cotización ya no está vigente (fue reemplazada por una más reciente).

@@ -15,6 +15,10 @@ use Livewire\Component;
 /**
  * Radicación de PQRS desde el dashboard. El operador identifica al arrendatario
  * (o lo registra) y el apartamento; el ticket nace validado.
+ *
+ * Si el inmueble está desocupado, el operador marca "Sin arrendatario": no se
+ * pide cédula, quien reporta no puede ser el arrendatario y el ticket nace en
+ * gestión interna.
  */
 class AdminCreateForm extends Component
 {
@@ -25,6 +29,8 @@ class AdminCreateForm extends Component
     public $tenant_phone = '';
     public $existTenant = null;     // null = sin buscar, true/false = resultado
     public $cedulaValidada = false;
+    /** Inmueble desocupado: el ticket se radica sin arrendatario. */
+    public $without_tenant = false;
 
     public $category = '';
     public $issue_type = '';
@@ -47,6 +53,17 @@ class AdminCreateForm extends Component
     public function updatedCategory(): void
     {
         $this->issue_type = '';
+    }
+
+    public function updatedWithoutTenant($value): void
+    {
+        $this->reset(['cedulaValidada', 'existTenant', 'tenant_document_number', 'tenant_name', 'tenant_email', 'tenant_phone']);
+        $this->tenant_document_type = 'cedula';
+        $this->resetErrorBag();
+
+        if ($value && $this->reporter_type === PqrsTicket::REPORTER_TENANT) {
+            $this->reporter_type = PqrsTicket::REPORTER_OWNER;
+        }
     }
 
     public function updatedTenantDocumentNumber(): void
@@ -77,26 +94,30 @@ class AdminCreateForm extends Component
 
     public function submit(PqrsService $pqrs): void
     {
-        if (! $this->cedulaValidada) {
+        if (! $this->without_tenant && ! $this->cedulaValidada) {
             $this->addError('tenant_document_number', 'Busca la cédula antes de continuar.');
 
             return;
         }
 
+        $reporterTypes = $this->without_tenant
+            ? array_diff(array_keys(PqrsTicket::REPORTER_TYPES), [PqrsTicket::REPORTER_TENANT])
+            : array_keys(PqrsTicket::REPORTER_TYPES);
+
         $rules = [
-            'tenant_document_number' => 'required|string|max:30',
+            'tenant_document_number' => $this->without_tenant ? 'nullable' : 'required|string|max:30',
             'category' => 'required|string|max:100',
             'issue_type' => 'required|string|max:100',
             'description' => 'nullable|string|max:1000',
             'priority' => 'required|in:low,medium,high,critical',
-            'reporter_type' => ['required', Rule::in(array_keys(PqrsTicket::REPORTER_TYPES))],
+            'reporter_type' => ['required', Rule::in($reporterTypes)],
             'reporter_relationship' => ['nullable', 'required_if:reporter_type,' . PqrsTicket::REPORTER_THIRD_PARTY, 'string', 'max:255'],
             'channel' => ['required', Rule::in(PqrsTicket::STAFF_CHANNELS)],
             'owner_id' => 'required|exists:owners,id',
             'issue_property' => 'required|exists:apartments,id',
         ];
 
-        if (! $this->existTenant) {
+        if (! $this->without_tenant && ! $this->existTenant) {
             $rules += [
                 'tenant_document_type' => 'required|string|max:50',
                 'tenant_name' => 'required|string|max:255',
@@ -116,7 +137,7 @@ class AdminCreateForm extends Component
 
         try {
             $ticket = DB::transaction(function () use ($pqrs, $data) {
-                $tenant = Tenant::firstOrCreate(
+                $tenant = $this->without_tenant ? null : Tenant::firstOrCreate(
                     ['document_number' => trim($data['tenant_document_number'])],
                     [
                         'document_type' => $this->tenant_document_type ?: 'cedula',
@@ -127,7 +148,7 @@ class AdminCreateForm extends Component
                 );
 
                 return $pqrs->createFromStaff([
-                    'tenant_id' => $tenant->id,
+                    'tenant_id' => $tenant?->id,
                     'apartment_id' => $data['issue_property'],
                     'category' => $data['category'],
                     'issue_type' => $data['issue_type'],
@@ -163,7 +184,9 @@ class AdminCreateForm extends Component
 
         return view('livewire.pqrs.admin-create-form', [
             'categories' => array_keys($categories),
-            'reporterTypes' => PqrsTicket::REPORTER_TYPES,
+            'reporterTypes' => $this->without_tenant
+                ? array_diff_key(PqrsTicket::REPORTER_TYPES, [PqrsTicket::REPORTER_TENANT => true])
+                : PqrsTicket::REPORTER_TYPES,
             'channels' => array_intersect_key(PqrsTicket::CHANNELS, array_flip(PqrsTicket::STAFF_CHANNELS)),
             'issue_types' => $categories[$this->category] ?? [],
             'owners' => Owner::orderBy('name')->get(['id', 'name']),

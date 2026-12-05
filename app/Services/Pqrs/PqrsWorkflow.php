@@ -209,6 +209,10 @@ class PqrsWorkflow
      *
      * @param  array<string, mixed>  $context  Datos del paso para la bitácora.
      * @param  callable|null  $effects  fn (PqrsTicket $ticket): void
+     * @param  string|null  $onBehalfOf  Gestión interna: el operador ($user) ejecuta
+     *         el paso del arrendatario ("tenant") o del propietario ("owner"). Solo
+     *         vale para pasos de esa parte y exige $onBehalfReason. El estado se
+     *         valida igual que si lo hiciera la parte.
      *
      * @throws InvalidPqrsTransition
      */
@@ -217,13 +221,21 @@ class PqrsWorkflow
         string $transition,
         ?User $user = null,
         array $context = [],
-        ?callable $effects = null
+        ?callable $effects = null,
+        ?string $onBehalfOf = null,
+        ?string $onBehalfReason = null
     ): PqrsTicket {
         if (! isset(self::TRANSITIONS[$transition])) {
             throw new InvalidPqrsTransition("Paso PQRS desconocido: {$transition}.");
         }
 
-        return DB::transaction(function () use ($ticket, $transition, $user, $context, $effects) {
+        $onBehalfReason = $onBehalfReason !== null ? trim($onBehalfReason) : null;
+
+        if ($onBehalfOf !== null && ($user === null || $onBehalfReason === null || $onBehalfReason === '')) {
+            throw new InvalidPqrsTransition('Para actuar en nombre de otra persona indica el motivo.');
+        }
+
+        return DB::transaction(function () use ($ticket, $transition, $user, $context, $effects, $onBehalfOf, $onBehalfReason) {
             // Bloquea la fila: dos clics simultáneos no pueden aplicar el mismo paso dos veces.
             $ticket = PqrsTicket::whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
 
@@ -233,6 +245,10 @@ class PqrsWorkflow
                     $transition,
                     $ticket->status_label
                 ));
+            }
+
+            if ($onBehalfOf !== null && ! $this->canActOnBehalf($ticket, $transition, $onBehalfOf)) {
+                throw new InvalidPqrsTransition('Este paso no se puede hacer en nombre de esa persona.');
             }
 
             $definition = self::TRANSITIONS[$transition];
@@ -254,11 +270,14 @@ class PqrsWorkflow
                 'ticket_id' => $ticket->id,
                 'user_id' => $user?->id,
                 'event_type' => $transition,
-                'description' => $this->labelFor($ticket, $transition),
+                'description' => $this->labelFor($ticket, $transition)
+                    . ($onBehalfOf !== null ? $this->onBehalfNote($user, $onBehalfOf, $onBehalfReason) : ''),
                 'old_values' => ['status' => $fromStatus],
                 'new_values' => ['status' => $definition['to']] + $context,
                 'metadata' => [],
-                'source' => $this->actorFor($ticket, $transition),
+                'source' => $onBehalfOf !== null ? self::ACTOR_OPERATOR : $this->actorFor($ticket, $transition),
+                'on_behalf_of' => $onBehalfOf,
+                'on_behalf_reason' => $onBehalfOf !== null ? $onBehalfReason : null,
                 'ip_address' => request()?->ip(),
                 'user_agent' => request()?->userAgent(),
             ]);
@@ -280,6 +299,26 @@ class PqrsWorkflow
         }
 
         return $ticket->cost_bearer === PqrsTicket::COST_BEARER_TENANT ? self::ACTOR_TENANT : self::ACTOR_OWNER;
+    }
+
+    /**
+     * Si el operador puede hacer este paso en nombre de la parte indicada: el
+     * paso debe ser del arrendatario o del propietario (según quién paga, en las
+     * cotizaciones) y estar disponible en el estado actual.
+     */
+    public function canActOnBehalf(PqrsTicket $ticket, string $transition, string $party): bool
+    {
+        return in_array($party, [self::ACTOR_TENANT, self::ACTOR_OWNER], true)
+            && isset(self::TRANSITIONS[$transition])
+            && $this->actorFor($ticket, $transition) === $party
+            && $this->can($ticket, $transition);
+    }
+
+    private function onBehalfNote(User $user, string $party, string $reason): string
+    {
+        $parte = $party === self::ACTOR_TENANT ? 'arrendatario' : 'propietario';
+
+        return " Gestionado por la inmobiliaria: {$user->name}, en nombre del {$parte}. Motivo: {$reason}.";
     }
 
     /** Texto del paso para la bitácora, con el responsable del costo cuando aplica. */

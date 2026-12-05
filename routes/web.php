@@ -131,6 +131,10 @@ Route::middleware('auth')->group(function () use ($permissionResource) {
         Route::post('pqrs/ticket/close/{ticket}', [PqrsController::class, 'closeTicket'])->name('pqrs.close');
         Route::post('pqrs/ticket/cancel/{ticket}', [PqrsController::class, 'cancelTicket'])->name('pqrs.cancel');
         Route::patch('pqrs/ticket/cost-bearer/{ticket}', [PqrsController::class, 'updateCostBearer'])->name('pqrs.cost-bearer');
+        // Gestión interna: la inmobiliaria hace los pasos de la parte ausente.
+        Route::patch('pqrs/ticket/internal-management/{ticket}', [PqrsController::class, 'updateInternalManagement'])->name('pqrs.internal-management');
+        Route::post('pqrs/ticket/on-behalf/schedule/{ticket}', [PqrsController::class, 'chooseDateOnBehalf'])->name('pqrs.on-behalf.schedule');
+        Route::post('pqrs/ticket/on-behalf/quote/{ticket}', [PqrsController::class, 'decideQuoteOnBehalf'])->name('pqrs.on-behalf.quote');
         // Fotos del daño que el arrendatario envió por otro medio (p. ej. WhatsApp).
         Route::post('pqrs/ticket/photos/{ticket}', [PqrsController::class, 'addPhotos'])->name('pqrs.photos');
     });

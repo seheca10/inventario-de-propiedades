@@ -29,6 +29,7 @@ class PqrsTicket extends Model
         'reporter_relationship',
         'channel',
         'cost_bearer',
+        'managed_internally',
         'created_by',
         'contract_number',
         'owner_id',
@@ -53,6 +54,7 @@ class PqrsTicket extends Model
         'completed_at' => 'datetime',
         'closed_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'managed_internally' => 'boolean',
     ];
 
     /**
@@ -121,6 +123,16 @@ class PqrsTicket extends Model
 
     protected $attributes = [
         'cost_bearer' => self::COST_BEARER_OWNER,
+        'managed_internally' => false,
+    ];
+
+    /** Motivos predefinidos para actuar en nombre del arrendatario o del propietario. */
+    public const ON_BEHALF_REASONS = [
+        'Inmueble desocupado',
+        'El arrendatario ya entregó el inmueble',
+        'Acuerdo telefónico',
+        'Acuerdo presencial en la oficina',
+        'La parte no tiene datos de contacto',
     ];
 
     public function getReporterTypeLabelAttribute(): string
@@ -163,6 +175,33 @@ class PqrsTicket extends Model
      * El responsable del costo se puede cambiar mientras el ticket siga abierto
      * y ninguna cotización haya sido aprobada.
      */
+    /**
+     * Si el ticket debe coordinarse desde la inmobiliaria al crearse: lo reportó
+     * alguien distinto del arrendatario (propietario, inmobiliaria o tercero), o
+     * no hay a quién contactar (sin correo ni teléfono). El operador puede
+     * cambiarlo después.
+     */
+    public function shouldBeManagedInternally(): bool
+    {
+        if ($this->reporter_type !== null && $this->reporter_type !== self::REPORTER_TENANT) {
+            return true;
+        }
+
+        return ! $this->contact_email && ! $this->contact_phone;
+    }
+
+    /**
+     * Si el último paso de este tipo (p. ej. "approve_quote", "choose_visit") lo
+     * hizo la inmobiliaria en nombre de la parte. Para avisarlo en las páginas públicas.
+     */
+    public function wasManagedByAgency(string $eventType): bool
+    {
+        return $this->logs()
+            ->where('event_type', $eventType)
+            ->latest('id')
+            ->value('on_behalf_of') !== null;
+    }
+
     public function getCostBearerEditableAttribute(): bool
     {
         return $this->is_open && ! $this->quotes()->where('status', 'approved')->exists();

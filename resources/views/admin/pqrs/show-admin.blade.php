@@ -142,7 +142,13 @@
         <div class="ab-icon"><i class="fas fa-calendar-alt"></i></div>
         <div class="ab-body">
             <p class="ab-title">Fechas de diagnóstico propuestas</p>
-            <p class="ab-desc">Esperando que el arrendatario elija una desde su enlace de seguimiento. Si ninguna le sirve, puedes proponer otras.</p>
+            <p class="ab-desc">
+                @if($ticket->managed_internally)
+                    <strong>Gestión interna:</strong> elige la fecha en nombre del arrendatario, o envíale el enlace si puede hacerlo él.
+                @else
+                    Esperando que el arrendatario elija una desde su enlace de seguimiento. Si ninguna le sirve, puedes proponer otras.
+                @endif
+            </p>
         </div>
         <div class="ab-actions">
             <a href="{{ $ticket->getWhatsAppLink('visitScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
@@ -151,6 +157,11 @@
             <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#modalSchedule-{{ $ticket->id }}">
                 <i class="fas fa-calendar-plus mr-1"></i> Proponer otras fechas
             </button>
+            @can('tickets.manage')
+                <button class="ab-btn {{ $ticket->managed_internally ? 'ab-btn-primary' : 'ab-btn-secondary' }}" data-toggle="modal" data-target="#modalOnBehalfSchedule">
+                    <i class="fas fa-user-shield mr-1"></i> Elegir en nombre del arrendatario
+                </button>
+            @endcan
         </div>
     </div>
 </div>
@@ -227,7 +238,13 @@
                 <a href="{{ $ticket->getWhatsAppLink('quote_to_payer_reminder') }}" target="_blank" class="ab-btn ab-btn-secondary">
                     <i class="fas fa-redo mr-1"></i> Recordatorio
                 </a>
-            @else
+            @endif
+            @can('tickets.manage')
+                <button class="ab-btn {{ $ticket->managed_internally ? 'ab-btn-primary' : 'ab-btn-secondary' }}" data-toggle="modal" data-target="#modalOnBehalfQuote">
+                    <i class="fas fa-user-shield mr-1"></i> Decidir en nombre del {{ $pagador }}
+                </button>
+            @endcan
+            @if(! $ticket->payer_name)
                 <button class="ab-btn ab-btn-warning" data-toggle="modal" data-target="#modalValidateTicket">
                     <i class="fas fa-user-plus mr-1"></i> Vincular {{ $pagador }}
                 </button>
@@ -292,7 +309,13 @@
         <div class="ab-icon"><i class="fas fa-tools"></i></div>
         <div class="ab-body">
             <p class="ab-title">Fechas de trabajo propuestas</p>
-            <p class="ab-desc">Esperando que el arrendatario elija la fecha para ejecutar el trabajo. Si ninguna le sirve, puedes proponer otras.</p>
+            <p class="ab-desc">
+                @if($ticket->managed_internally)
+                    <strong>Gestión interna:</strong> elige la fecha del trabajo en nombre del arrendatario, o envíale el enlace si puede hacerlo él.
+                @else
+                    Esperando que el arrendatario elija la fecha para ejecutar el trabajo. Si ninguna le sirve, puedes proponer otras.
+                @endif
+            </p>
         </div>
         <div class="ab-actions">
             <a href="{{ $ticket->getWhatsAppLink('workScheduled') }}" target="_blank" class="ab-btn ab-btn-whatsapp">
@@ -301,6 +324,11 @@
             <button class="ab-btn ab-btn-secondary" data-toggle="modal" data-target="#modalSchedule-{{ $ticket->id }}">
                 <i class="fas fa-calendar-plus mr-1"></i> Proponer otras fechas
             </button>
+            @can('tickets.manage')
+                <button class="ab-btn {{ $ticket->managed_internally ? 'ab-btn-primary' : 'ab-btn-secondary' }}" data-toggle="modal" data-target="#modalOnBehalfSchedule">
+                    <i class="fas fa-user-shield mr-1"></i> Elegir en nombre del arrendatario
+                </button>
+            @endcan
         </div>
     </div>
 </div>
@@ -484,6 +512,22 @@
                             <span class="text-white"><i class="fas fa-hand-holding-usd text-warning mr-1"></i>{{ $ticket->cost_bearer_label }}</span>
                         @endif
                     </div>
+                    <div class="info-item">
+                        <label>Gestión interna</label>
+                        @if (auth()->user()->can('tickets.manage') && $ticket->is_open)
+                            <form action="{{ route('pqrs.internal-management', $ticket) }}" method="POST" class="d-inline">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="managed_internally" value="{{ $ticket->managed_internally ? 0 : 1 }}">
+                                <button type="submit" class="btn btn-xs {{ $ticket->managed_internally ? 'btn-info' : 'btn-outline-secondary' }}"
+                                        title="{{ $ticket->managed_internally ? 'Desactivar' : 'Activar: la inmobiliaria hace los pasos de la parte ausente' }}">
+                                    <i class="fas fa-user-shield mr-1"></i>{{ $ticket->managed_internally ? 'Activa' : 'Inactiva' }}
+                                </button>
+                            </form>
+                        @else
+                            <span class="text-white">{{ $ticket->managed_internally ? 'Activa' : 'Inactiva' }}</span>
+                        @endif
+                    </div>
                     {{-- <div class="info-item">
                         <label>Contrato</label>
                         @if($ticket->contract_number)
@@ -664,7 +708,14 @@
                 <tbody>
                     @forelse($ticket->logs as $log)
                     <tr>
-                        <td class="pl-3 py-2 font-weight-bold">{{ $log->description }}</td>
+                        <td class="pl-3 py-2 font-weight-bold">
+                            {{ $log->description }}
+                            @if ($log->on_behalf_of)
+                                <span class="badge badge-info ml-1" title="Paso hecho por la inmobiliaria en nombre de otra parte">
+                                    <i class="fas fa-user-shield mr-1"></i>En nombre del {{ $log->on_behalf_of === 'tenant' ? 'arrendatario' : 'propietario' }}
+                                </span>
+                            @endif
+                        </td>
                         <td class="py-2 text-muted">{{ $log->user->name ?? $log->source ?? 'Sistema' }}</td>
                         <td class="text-right pr-3 py-2 text-muted">
                             {{ $log->created_at->format('d/m/Y H:i') }}<br>
@@ -843,6 +894,9 @@
 @if($workflow->can($ticket, 'cancel'))
     @include('partials.pqrs.modal-cancel-ticket')
 @endif
+@can('tickets.manage')
+    @include('partials.pqrs.modal-on-behalf')
+@endcan
 @include('partials.pqrs.contractors.modal-review-schedule')
 
 </div>

@@ -89,6 +89,8 @@ class PqrsService
                 'tenant_id' => $tenant?->id,
             ]);
 
+            $this->applyInternalManagementRule($ticket);
+
             $this->logCreation($ticket, null, match (true) {
                 $tenant && $apartment => 'Radicado por el arrendatario registrado (apartamento identificado).',
                 (bool) $tenant => 'Radicado por el arrendatario registrado (pendiente asignar apartamento).',
@@ -106,10 +108,13 @@ class PqrsService
     }
 
     /**
-     * Radicación desde el dashboard. El operador ya identificó arrendatario y
-     * apartamento, así que el ticket nace validado.
+     * Radicación desde el dashboard. El operador ya identificó el apartamento (y
+     * el arrendatario, si lo hay), así que el ticket nace validado.
      *
-     * @param  array{tenant_id:int, apartment_id:int, category:string, issue_type:string,
+     * Sin arrendatario (inmueble desocupado) quien reporta no puede ser el
+     * arrendatario, y el ticket nace en gestión interna.
+     *
+     * @param  array{tenant_id:?int, apartment_id:int, category:string, issue_type:string,
      *               priority:string, description?:string, contract_number?:string,
      *               reporter_type:string, reporter_relationship?:?string, channel?:string}  $data
      */
@@ -117,9 +122,13 @@ class PqrsService
     {
         $ticket = DB::transaction(function () use ($data, $user) {
             $apartment = Apartment::findOrFail($data['apartment_id']);
-            $tenant = Tenant::findOrFail($data['tenant_id']);
+            $tenant = ! empty($data['tenant_id']) ? Tenant::findOrFail($data['tenant_id']) : null;
 
-            $this->ensureTenantLivesIn($tenant, $apartment);
+            if ($tenant) {
+                $this->ensureTenantLivesIn($tenant, $apartment);
+            } elseif ($data['reporter_type'] === PqrsTicket::REPORTER_TENANT) {
+                throw new InvalidPqrsTransition('Sin arrendatario, quien reporta debe ser el propietario, la inmobiliaria o un tercero.');
+            }
 
             $ticket = PqrsTicket::create([
                 'source' => PqrsTicket::SOURCE_STAFF,
@@ -134,17 +143,23 @@ class PqrsService
                 'description' => $data['description'] ?? null,
                 'priority' => $data['priority'],
                 'contract_number' => $data['contract_number'] ?? null,
-                'tenant_id' => $tenant->id,
+                'tenant_id' => $tenant?->id,
                 'apartment_id' => $apartment->id,
                 'owner_id' => $apartment->owner_id,
                 'condominio_id' => $apartment->condominio_id,
-                'reporter_name' => $tenant->name,
-                'reporter_document' => $tenant->document_number,
-                'reporter_email' => $tenant->email,
-                'reporter_phone' => $tenant->phone,
+                'reported_block' => $apartment->bloque,
+                'reported_unit' => $apartment->numero_apartamento,
+                'reporter_name' => $tenant?->name,
+                'reporter_document' => $tenant?->document_number,
+                'reporter_email' => $tenant?->email,
+                'reporter_phone' => $tenant?->phone,
             ]);
 
-            $this->logCreation($ticket, $user, 'Radicado por el operador desde el dashboard.');
+            $this->applyInternalManagementRule($ticket);
+
+            $this->logCreation($ticket, $user, $tenant
+                ? 'Radicado por el operador desde el dashboard.'
+                : 'Radicado por el operador desde el dashboard, sin arrendatario (inmueble desocupado).');
 
             return $this->workflow->apply($ticket, 'validate', $user, ['origin' => 'staff_creation']);
         });
@@ -463,13 +478,15 @@ class PqrsService
 
     /**
      * El arrendatario elige una de las fechas propuestas; con eso queda confirmada.
+     * Con $operator, la elige la inmobiliaria en su nombre (gestión interna) y
+     * $reason es obligatorio.
      */
-    public function chooseDate(PqrsTicket $ticket, int $scheduleId): PqrsTicket
+    public function chooseDate(PqrsTicket $ticket, int $scheduleId, ?User $operator = null, ?string $reason = null): PqrsTicket
     {
         $type = $ticket->status === PqrsWorkflow::WORK_SCHEDULED ? 'work' : 'diagnostic';
         $transition = $type === 'work' ? 'choose_work' : 'choose_visit';
 
-        return $this->workflow->apply($ticket, $transition, null, ['schedule_id' => $scheduleId], function (PqrsTicket $ticket) use ($scheduleId, $type) {
+        $effects = function (PqrsTicket $ticket) use ($scheduleId, $type) {
             // La opción debe pertenecer a ESTE ticket y a la fase actual.
             $schedule = $ticket->schedules()
                 ->whereKey($scheduleId)
@@ -482,24 +499,96 @@ class PqrsService
             }
 
             $schedule->update(['confirmed_at' => now()]);
-        });
+        };
+
+        return $this->workflow->apply(
+            $ticket,
+            $transition,
+            $operator,
+            ['schedule_id' => $scheduleId],
+            $effects,
+            $operator ? PqrsWorkflow::ACTOR_TENANT : null,
+            $reason
+        );
     }
 
-    public function approveQuote(TicketQuote $quote): PqrsTicket
+    /**
+     * Quien paga aprueba la cotización con su enlace. Con $operator, la aprueba la
+     * inmobiliaria en su nombre: exige motivo y soporte (es el paso con dinero de
+     * por medio), que queda como adjunto del ticket.
+     */
+    public function approveQuote(TicketQuote $quote, ?User $operator = null, ?string $reason = null, ?UploadedFile $support = null): PqrsTicket
     {
         $this->ensureQuoteIsCurrent($quote);
+        $onBehalfOf = $operator ? $this->quotePayer($quote, $support) : null;
 
-        return $this->workflow->apply($quote->ticket, 'approve_quote', null, ['quote_id' => $quote->id], function () use ($quote) {
-            $quote->update(['status' => 'approved', 'approved_at' => now()]);
-        });
+        return $this->workflow->apply(
+            $quote->ticket,
+            'approve_quote',
+            $operator,
+            ['quote_id' => $quote->id],
+            function (PqrsTicket $ticket) use ($quote, $operator, $support) {
+                $quote->update(['status' => 'approved', 'approved_at' => now(), 'approved_by' => $operator?->id]);
+                $this->storeAuthorization($ticket, $operator, $support);
+            },
+            $onBehalfOf,
+            $reason
+        );
     }
 
-    public function rejectQuote(TicketQuote $quote, ?string $reason): PqrsTicket
+    public function rejectQuote(TicketQuote $quote, ?string $rejectionReason, ?User $operator = null, ?string $reason = null, ?UploadedFile $support = null): PqrsTicket
     {
         $this->ensureQuoteIsCurrent($quote);
+        $onBehalfOf = $operator ? $this->quotePayer($quote, $support) : null;
 
-        return $this->workflow->apply($quote->ticket, 'reject_quote', null, ['quote_id' => $quote->id, 'reason' => $reason], function () use ($quote, $reason) {
-            $quote->update(['status' => 'rejected', 'rejection_reason' => $reason ?: 'Sin motivo especificado.']);
+        return $this->workflow->apply(
+            $quote->ticket,
+            'reject_quote',
+            $operator,
+            ['quote_id' => $quote->id, 'reason' => $rejectionReason],
+            function (PqrsTicket $ticket) use ($quote, $rejectionReason, $operator, $support) {
+                $quote->update(['status' => 'rejected', 'rejection_reason' => $rejectionReason ?: 'Sin motivo especificado.']);
+                $this->storeAuthorization($ticket, $operator, $support);
+            },
+            $onBehalfOf,
+            $reason
+        );
+    }
+
+    /**
+     * Activa o desactiva la gestión interna. Queda en la bitácora.
+     */
+    public function setManagedInternally(PqrsTicket $ticket, bool $managed, User $user): PqrsTicket
+    {
+        return DB::transaction(function () use ($ticket, $managed, $user) {
+            $ticket = PqrsTicket::whereKey($ticket->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $ticket->is_open) {
+                throw new InvalidPqrsTransition('El ticket ya está cerrado.');
+            }
+
+            if ($ticket->managed_internally === $managed) {
+                return $ticket;
+            }
+
+            $ticket->update(['managed_internally' => $managed]);
+
+            PqrstLog::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'event_type' => 'managed_internally_changed',
+                'description' => $managed
+                    ? 'El operador activó la gestión interna: la inmobiliaria coordina los pasos de la parte ausente.'
+                    : 'El operador desactivó la gestión interna.',
+                'old_values' => ['managed_internally' => ! $managed],
+                'new_values' => ['managed_internally' => $managed],
+                'metadata' => [],
+                'source' => PqrsWorkflow::ACTOR_OPERATOR,
+                'ip_address' => request()?->ip(),
+                'user_agent' => request()?->userAgent(),
+            ]);
+
+            return $ticket;
         });
     }
 
@@ -570,6 +659,31 @@ class PqrsService
         }
     }
 
+    /** Al crear: gestión interna si la parte no es el arrendatario o no hay a quién contactar. */
+    private function applyInternalManagementRule(PqrsTicket $ticket): void
+    {
+        if ($ticket->shouldBeManagedInternally()) {
+            $ticket->update(['managed_internally' => true]);
+        }
+    }
+
+    /** Parte en cuyo nombre se decide la cotización; exige el soporte. */
+    private function quotePayer(TicketQuote $quote, ?UploadedFile $support): string
+    {
+        if ($support === null) {
+            throw new InvalidPqrsTransition('Adjunta el soporte de la decisión (pantallazo, correo o documento).');
+        }
+
+        return $this->workflow->actorFor($quote->ticket, 'approve_quote');
+    }
+
+    private function storeAuthorization(PqrsTicket $ticket, ?User $operator, ?UploadedFile $support): void
+    {
+        if ($operator && $support) {
+            $this->storeAttachments($ticket, [$support], $operator->name . ' (inmobiliaria)', TicketAttachment::STAGE_AUTHORIZATION);
+        }
+    }
+
     private function ensureQuoteIsCurrent(TicketQuote $quote): void
     {
         if ($quote->status !== 'pending') {
@@ -591,6 +705,7 @@ class PqrsService
                 'channel' => $ticket->channel,
                 'reporter_type' => $ticket->reporter_type,
                 'cost_bearer' => $ticket->cost_bearer,
+                'managed_internally' => $ticket->managed_internally,
             ],
             'metadata' => [],
             'source' => $user ? PqrsWorkflow::ACTOR_OPERATOR : PqrsWorkflow::ACTOR_TENANT,
@@ -622,7 +737,11 @@ class PqrsService
      */
     private function storeAttachments(PqrsTicket $ticket, array $files, string $uploadedBy, string $stage): void
     {
-        $carpeta = $stage === TicketAttachment::STAGE_REPORT ? 'damage' : 'evidence';
+        $carpeta = match ($stage) {
+            TicketAttachment::STAGE_REPORT => 'damage',
+            TicketAttachment::STAGE_AUTHORIZATION => 'authorization',
+            default => 'evidence',
+        };
 
         foreach ($files as $file) {
             TicketAttachment::create([

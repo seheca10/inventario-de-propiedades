@@ -4,7 +4,7 @@
 
 - **Sprint**: 7
 - **Título**: Vincular inventarios con PQRS y registrar el origen de cada ticket
-- **Estado**: Aprobada (2026-12-04). Implementación en curso, commit 1.
+- **Estado**: Aprobada (2026-12-04). Implementación en curso: commits 1–3 hechos.
 - **Objetivo**: Que todo daño detectado al diligenciar un inventario pueda convertirse en un ticket PQRS sin volver a digitarlo, con trazabilidad completa en ambos sentidos (inventario ↔ ticket ↔ inmueble), y que cada ticket diga **quién** lo reportó y **por qué canal** entró.
 - **Métrica de éxito**: el 100 % de las incidencias confirmadas en un inventario terminan con un ticket o con un descarte justificado; desde cualquier ticket se llega al inventario que lo originó y viceversa, y la línea de tiempo muestra creación → seguimiento → finalización → cierre.
 
@@ -184,7 +184,8 @@ No existe un tercer actor en el sistema que cubra estos casos; la inmobiliaria t
 | Situación | `managed_internally` al crear |
 |---|---|
 | Incidencia de un inventario de **recepción** | `true` |
-| Ticket sin arrendatario vinculado, o con arrendatario sin correo ni teléfono | `true` |
+| Ticket sin nadie a quien contactar (sin correo ni teléfono del arrendatario o de quien radicó), p. ej. radicado desde la intranet con "Sin arrendatario" | `true` |
+| Arrendatario aún no vinculado pero con su WhatsApp (formulario público) | `false`: la parte está presente; el operador lo vincula al validar |
 | Reporta el propietario, la inmobiliaria o un tercero | `true` |
 | Resto (arrendatario identificado, entrega) | `false` |
 

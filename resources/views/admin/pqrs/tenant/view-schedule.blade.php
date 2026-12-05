@@ -197,6 +197,9 @@
                             <p class="text-muted small">
                                 Esta cita ya se encuentra confirmada en nuestro sistema.
                             </p>
+                            @if ($ticket->wasManagedByAgency($confirmedSchedule->type === 'work' ? 'choose_work' : 'choose_visit'))
+                                <p class="small text-muted mb-0"><i class="fas fa-user-shield mr-1"></i>Gestionado por la inmobiliaria.</p>
+                            @endif
 
                         @else
 

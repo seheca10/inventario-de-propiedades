@@ -17,6 +17,8 @@ class TicketAttachment extends Model
     public const STAGE_DIAGNOSTIC = 'diagnostic';
     /** Evidencias del contratista al terminar el trabajo. */
     public const STAGE_WORK = 'work';
+    /** Soporte de una decisión tomada en nombre de otro (p. ej. pantallazo del WhatsApp en que el propietario aprueba). */
+    public const STAGE_AUTHORIZATION = 'authorization';
 
     /** Máximo de fotos del daño por solicitud. */
     public const MAX_REPORT_PHOTOS = 10;
@@ -74,6 +76,7 @@ class TicketAttachment extends Model
             self::STAGE_REPORT => 'Fotos del daño',
             self::STAGE_DIAGNOSTIC => 'Evidencias del diagnóstico',
             self::STAGE_WORK => 'Trabajo terminado',
+            self::STAGE_AUTHORIZATION => 'Soporte de autorización',
             default => 'Evidencia del técnico',
         };
     }

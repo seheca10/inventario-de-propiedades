@@ -11,7 +11,16 @@
         </div>
 
         <div class="modal-body">
+            {{-- INMUEBLE DESOCUPADO: SIN ARRENDATARIO --}}
+            <div class="custom-control custom-switch mb-3">
+                <input type="checkbox" class="custom-control-input" id="without_tenant" wire:model.live="without_tenant">
+                <label class="custom-control-label" for="without_tenant">
+                    Sin arrendatario <small class="text-muted">(inmueble desocupado; la inmobiliaria gestiona los pasos)</small>
+                </label>
+            </div>
+
             {{-- BÚSQUEDA DEL ARRENDATARIO --}}
+            @unless ($without_tenant)
             <div class="form-group">
                 <label for="tenant_document_number" class="font-weight-bold small text-uppercase">
                     Cédula del arrendatario <span class="text-danger">*</span>
@@ -33,10 +42,15 @@
                     <div class="text-danger small mt-1">{{ $message }}</div>
                 @enderror
             </div>
+            @endunless
 
-            @if ($cedulaValidada)
+            @if ($cedulaValidada || $without_tenant)
                 {{-- ARRENDATARIO EXISTENTE --}}
-                @if ($existTenant)
+                @if ($without_tenant)
+                    <div class="alert alert-warning py-2 mb-3">
+                        <i class="fas fa-user-slash mr-1"></i> El ticket se radica sin arrendatario y nace en <strong>gestión interna</strong>.
+                    </div>
+                @elseif ($existTenant)
                     <div class="alert alert-success py-2 mb-3">
                         <div class="d-flex align-items-start">
                             <i class="fas fa-check-circle mr-2 mt-1"></i>
@@ -279,7 +293,7 @@
             <button type="button" class="btn btn-secondary" data-dismiss="modal" wire:click="resetForm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </button>
-            <button type="submit" class="btn btn-primary" @if (!$cedulaValidada) disabled @endif wire:loading.attr="disabled" wire:target="submit">
+            <button type="submit" class="btn btn-primary" @if (!$cedulaValidada && !$without_tenant) disabled @endif wire:loading.attr="disabled" wire:target="submit">
                 <span wire:loading.remove wire:target="submit">
                     <i class="fas fa-save mr-1"></i> Crear ticket
                 </span>
