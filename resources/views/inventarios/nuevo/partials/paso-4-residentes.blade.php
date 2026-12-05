@@ -150,13 +150,8 @@
         <button type="button" class="ui-btn ui-btn-outline" wire:click="irAPaso(3)">
             <i class="fas fa-arrow-left"></i> Inspección
         </button>
-        <button type="button" class="ui-btn ui-btn-success" wire:click="guardarInventario" wire:loading.attr="disabled" wire:target="guardarInventario">
-            <span wire:loading.remove wire:target="guardarInventario">
-                <i class="fas fa-save"></i> {{ $inventarioId ? 'Guardar cambios' : 'Guardar inventario completo' }}
-            </span>
-            <span wire:loading wire:target="guardarInventario">
-                <i class="fas fa-circle-notch fa-spin"></i> Guardando...
-            </span>
+        <button type="button" class="ui-btn ui-btn-primary" wire:click="irAPaso(5)" wire:loading.attr="disabled" wire:target="irAPaso">
+            Incidencias y guardar <i class="fas fa-arrow-right"></i>
         </button>
     </footer>
 

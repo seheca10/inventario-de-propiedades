@@ -8,7 +8,9 @@ use App\Models\Inventario;
 use App\Models\InventarioBorrador;
 use App\Models\InventarioVehiculo;
 use App\Models\InventoryTemplate;
+use App\Models\InventoryIncident;
 use App\Services\Inventarios\InventarioFormulario;
+use App\Services\Inventarios\InventoryIncidentForm;
 use App\Services\Inventarios\InventoryPropertyResolver;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -57,6 +59,11 @@ class DiligenciarInventario extends Component
     public $observacionesModal = false;
     public $observacionSeccion = null;
     public $observacionTexto = '';
+
+    // Incidencias (sprint 7): estado por uuid, ver InventoryIncidentForm.
+    public $incidencias = [];
+    public $incidenciaEditando = null;
+    public $incidenciaFoto = null;
     public $observacionImagen = null;
 
     protected $validationAttributes = [
@@ -136,7 +143,7 @@ class DiligenciarInventario extends Component
     {
         $paso = (int) $paso;
 
-        if ($paso < 2 || $paso > 4 || ! $this->borradorId) {
+        if ($paso < 2 || $paso > 5 || ! $this->borradorId) {
             return;
         }
 
@@ -249,7 +256,16 @@ class DiligenciarInventario extends Component
 
     public function updatedValores(): void
     {
+        $this->sincronizarIncidencias();
         $this->autoguardar();
+    }
+
+    public function updatedInventario($valor, $clave): void
+    {
+        // El tipo de inventario define quién paga por defecto los daños.
+        if ($clave === 'inventory_type') {
+            $this->sincronizarIncidencias();
+        }
     }
 
     /**
@@ -298,6 +314,16 @@ class DiligenciarInventario extends Component
                 continue;
             }
 
+            // Incidencias: solo campos editables de las que ya existen y no están convertidas.
+            if (count($partes) === 3 && $partes[0] === 'incidencias' && isset($this->incidencias[$partes[1]])
+                && $this->incidencias[$partes[1]]['status'] !== InventoryIncident::STATUS_CONVERTED
+                && in_array($partes[2], InventoryIncidentForm::EDITABLE_FIELDS, true)) {
+                $this->incidencias[$partes[1]][$partes[2]] = mb_substr($valor, 0, 2000);
+                $this->incidencias[$partes[1]]['edited'] = true;
+                $aplicados++;
+                continue;
+            }
+
             if (count($partes) === 3 && $partes[0] === 'valores' && in_array($partes[2], $camposPorSeccion[$partes[1]] ?? [], true)) {
                 $esTexto = in_array($partes[2], InventarioFormulario::CAMPOS_TEXTO, true);
 
@@ -308,6 +334,8 @@ class DiligenciarInventario extends Component
             }
         }
 
+        // Los estados restaurados pueden sugerir o retirar incidencias.
+        $this->sincronizarIncidencias();
         $this->autoguardar(true);
 
         if ($aplicados > 0) {
@@ -390,6 +418,159 @@ class DiligenciarInventario extends Component
         }
     }
 
+    // =========================================================================
+    // Incidencias
+    // =========================================================================
+
+    /**
+     * El inspector reporta un daño en un ítem (o en la sección, sin ítem),
+     * con cualquier estado. Si el ítem ya tiene una incidencia, se abre esa.
+     */
+    public function reportarDano($seccionKey, $itemKey = null): void
+    {
+        $seccion = collect($this->secciones)->firstWhere('key', $seccionKey);
+        $itemKey = $itemKey ?: null;
+
+        if (! $seccion || ($itemKey !== null && ! in_array($itemKey, $seccion['campos'], true))) {
+            return;
+        }
+
+        foreach ($this->incidencias as $uuid => $incidencia) {
+            if ($itemKey !== null && $incidencia['section_key'] === $seccionKey && $incidencia['item_key'] === $itemKey) {
+                $this->editarIncidencia($uuid);
+
+                return;
+            }
+        }
+
+        $nueva = $this->incidentForm()->empty(
+            $seccion,
+            $itemKey,
+            InventoryIncident::ORIGIN_MANUAL,
+            InventoryIncidentForm::defaultCostBearer($this->estadoActual()),
+            $itemKey ? ($this->valores[$seccionKey][$itemKey] ?? null) : null,
+        );
+        $this->incidencias[$nueva['uuid']] = $nueva;
+        $this->editarIncidencia($nueva['uuid']);
+        $this->autoguardar(true);
+    }
+
+    public function editarIncidencia($uuid): void
+    {
+        if (isset($this->incidencias[$uuid]) && $this->incidencias[$uuid]['status'] !== InventoryIncident::STATUS_CONVERTED) {
+            $this->incidenciaEditando = $uuid;
+            $this->incidenciaFoto = null;
+            $this->resetErrorBag('incidenciaFoto');
+        }
+    }
+
+    public function cerrarIncidencia(): void
+    {
+        $this->incidenciaEditando = null;
+        $this->incidenciaFoto = null;
+        $this->autoguardar(true);
+    }
+
+    /** Solo las reportadas a mano; una sugerida se descarta con motivo en el resumen. */
+    public function quitarIncidencia($uuid): void
+    {
+        $incidencia = $this->incidencias[$uuid] ?? null;
+
+        if ($incidencia && $incidencia['origin'] === InventoryIncident::ORIGIN_MANUAL && $incidencia['status'] !== InventoryIncident::STATUS_CONVERTED) {
+            unset($this->incidencias[$uuid]);
+            $this->incidenciaEditando = null;
+            $this->autoguardar(true);
+        }
+    }
+
+    public function updatedIncidencias($valor, $clave): void
+    {
+        [$uuid, $campo] = array_pad(explode('.', (string) $clave, 2), 2, null);
+
+        if (! isset($this->incidencias[$uuid]) || ! in_array($campo, InventoryIncidentForm::EDITABLE_FIELDS, true)) {
+            return;
+        }
+
+        $this->incidencias[$uuid]['edited'] = true;
+
+        // Al cambiar la categoría, el tipo de daño anterior deja de aplicar.
+        if ($campo === 'category') {
+            $tipos = config("pqrs.categories.{$valor}", []);
+            if (! in_array($this->incidencias[$uuid]['issue_type'], $tipos, true)) {
+                $this->incidencias[$uuid]['issue_type'] = '';
+            }
+        }
+
+        $this->autoguardar();
+    }
+
+    /** La foto se sube apenas se elige (requiere conexión, como las de las observaciones). */
+    public function updatedIncidenciaFoto(): void
+    {
+        $uuid = $this->incidenciaEditando;
+
+        if (! isset($this->incidencias[$uuid])) {
+            $this->incidenciaFoto = null;
+
+            return;
+        }
+
+        $this->validate(['incidenciaFoto' => 'image|max:8192'], [
+            'incidenciaFoto.image' => 'La evidencia debe ser una imagen.',
+            'incidenciaFoto.max' => 'La imagen no puede superar 8 MB.',
+        ]);
+
+        if (count($this->incidencias[$uuid]['photos']) < InventoryIncidentForm::MAX_PHOTOS) {
+            $this->incidencias[$uuid]['photos'][] = $this->incidenciaFoto->store('inventarios/incidencias', 'public');
+            $this->incidencias[$uuid]['edited'] = true;
+        }
+
+        $this->incidenciaFoto = null;
+        $this->autoguardar(true);
+    }
+
+    public function quitarFotoIncidencia($uuid, $indice): void
+    {
+        if (isset($this->incidencias[$uuid]['photos'][$indice])) {
+            unset($this->incidencias[$uuid]['photos'][$indice]);
+            $this->incidencias[$uuid]['photos'] = array_values($this->incidencias[$uuid]['photos']);
+            $this->autoguardar(true);
+        }
+    }
+
+    /** Quien diligencia sin el permiso ve las incidencias, pero no las convierte ni las descarta. */
+    public function puedeDecidirIncidencias(): bool
+    {
+        return (bool) Auth::user()?->can('inventories.incidents');
+    }
+
+    private function sincronizarIncidencias(): void
+    {
+        $this->incidencias = $this->incidentForm()->syncSuggestions($this->estadoActual());
+    }
+
+    /** Sin permiso, todo lo que no estaba decidido queda pendiente ("decidir después"). */
+    private function normalizarIncidencias(): void
+    {
+        if ($this->puedeDecidirIncidencias()) {
+            return;
+        }
+
+        foreach ($this->incidencias as $uuid => $incidencia) {
+            if ($incidencia['status'] === InventoryIncident::STATUS_PENDING) {
+                $this->incidencias[$uuid]['decision'] = InventoryIncidentForm::DECISION_LATER;
+            }
+            if ($incidencia['status'] === InventoryIncident::STATUS_DISMISSED) {
+                $this->incidencias[$uuid]['decision'] = InventoryIncidentForm::DECISION_DISMISS;
+            }
+        }
+    }
+
+    private function incidentForm(): InventoryIncidentForm
+    {
+        return app(InventoryIncidentForm::class);
+    }
+
     public function tieneEstadosMalos(): bool
     {
         foreach ($this->valores as $campos) {
@@ -415,7 +596,8 @@ class DiligenciarInventario extends Component
         $this->autoguardar(true);
 
         // Si algo falta, el formulario vuelve al paso donde está el error.
-        $this->validarHasta(4);
+        $this->normalizarIncidencias();
+        $this->validarHasta(5);
 
         $inventario = $this->formulario()->guardar($this->estadoActual(), Auth::user(), $existente, $this->plantillaId);
 
@@ -528,6 +710,7 @@ class DiligenciarInventario extends Component
         $this->residentes = $estado['residentes'] ?? [];
         $this->tiene_vehiculos = $estado['tiene_vehiculos'] ?? '';
         $this->vehiculos = $estado['vehiculos'] ?? [];
+        $this->incidencias = $estado['incidencias'] ?? [];
     }
 
     private function estadoActual(): array
@@ -540,6 +723,7 @@ class DiligenciarInventario extends Component
             'residentes' => $this->residentes,
             'tiene_vehiculos' => $this->tiene_vehiculos,
             'vehiculos' => $this->vehiculos,
+            'incidencias' => $this->incidencias,
         ];
     }
 
@@ -554,6 +738,7 @@ class DiligenciarInventario extends Component
             2 => fn () => [$formulario->reglasGenerales(), []],
             3 => fn () => $formulario->reglasInspeccion($this->estadoActual()),
             4 => fn () => $formulario->reglasOcupacion($this->estadoActual()),
+            5 => fn () => $this->incidentForm()->rules($this->estadoActual()),
         ];
 
         foreach ($pasos as $paso => $reglas) {
@@ -562,6 +747,10 @@ class DiligenciarInventario extends Component
             }
 
             [$reglasPaso, $mensajes] = $reglas();
+
+            if ($reglasPaso === []) {
+                continue; // p. ej. un inventario sin incidencias
+            }
 
             try {
                 $this->validate($reglasPaso, $mensajes);

@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
  *     'residentes'      => [[id, nombre, tipo_documento, numero_documento], ...]
  *     'tiene_vehiculos' => 'Sí' | 'No' | ''                       // '' = sin responder
  *     'vehiculos'       => [[id, tipo, placa], ...]
+ *     'incidencias'     => [uuid => [...], ...]                    // ver InventoryIncidentForm
  *   ]
  *
  * Los valores van POR SECCIÓN. Antes se indexaban solo por nombre de campo, así
@@ -163,6 +164,7 @@ class InventarioFormulario
             'residentes' => [],
             'tiene_vehiculos' => '',
             'vehiculos' => [],
+            'incidencias' => [],
         ];
     }
 
@@ -233,6 +235,7 @@ class InventarioFormulario
             'vehiculos' => $inventario->vehiculos
                 ->map(fn ($v) => ['id' => $v->id, 'tipo' => $v->tipo, 'placa' => $v->placa])
                 ->all(),
+            'incidencias' => app(InventoryIncidentForm::class)->fromInventario($inventario),
         ];
     }
 
@@ -425,6 +428,7 @@ class InventarioFormulario
             $this->sincronizarObservaciones($estado, $inventario, $propiedad);
             $this->sincronizarResidentes($estado, $inventario);
             $this->sincronizarVehiculos($estado, $inventario);
+            app(InventoryIncidentForm::class)->persist($estado, $inventario, $user);
 
             return $inventario->fresh();
         });

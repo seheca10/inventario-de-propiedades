@@ -64,6 +64,7 @@ final class CatalogoPermisos
                 'inventories.create' => ['Diligenciar y firmar', 'Crear inventarios, editarlos y recoger firmas (solo los propios).', [self::ADMIN, self::AGENT]],
                 'inventories.edit-any' => ['Editar los de otros', 'Editar y firmar inventarios creados por otros usuarios.', [self::ADMIN]],
                 'inventories.delete' => ['Eliminar', 'Eliminar inventarios.', [self::ADMIN]],
+                'inventories.incidents' => ['Incidencias y PQRS', 'Reportar incidencias y crear PQRS desde el inventario (convertir o descartar las sugeridas).', [self::ADMIN, self::AGENT]],
             ],
         ],
         'Plantillas de inventario' => [

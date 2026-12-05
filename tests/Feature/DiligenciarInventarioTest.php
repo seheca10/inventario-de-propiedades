@@ -58,7 +58,11 @@ class DiligenciarInventarioTest extends TestCase
             ->call('irAPaso', 4)
             ->assertHasNoErrors()
             ->assertSet('paso', 4)
-            ->set('tiene_vehiculos', 'No')
+            ->set('tiene_vehiculos', 'No');
+
+        // La puerta en "Malo" sugirió una incidencia; se deja para decidir después.
+        $this->assertCount(1, $componente->get('incidencias'));
+        $this->decidirDespues($componente)
             ->call('guardarInventario')
             ->assertHasNoErrors()
             ->assertRedirect(route('inventarios.index'));
@@ -70,6 +74,7 @@ class DiligenciarInventarioTest extends TestCase
         $this->assertSame('Bueno', $inventario->propiedad->puerta_bano_principal);
         $this->assertSame('Habitación Adicional 1', $inventario->propiedad->observacionesHabitaciones()->first()->area_nombre);
         $this->assertSame(0, InventarioBorrador::count());
+        $this->assertSame(['pending'], $inventario->incidents()->pluck('status')->all());
     }
 
     public function test_progress_is_saved_and_can_be_resumed_after_closing_the_page(): void
@@ -142,12 +147,14 @@ class DiligenciarInventarioTest extends TestCase
 
         $this->actingAs($this->agente)->get(route('inventarios.editar', $inventario->id))->assertOk()->assertSee('Datos básicos');
 
-        Livewire::actingAs($this->agente)
+        $componente = Livewire::actingAs($this->agente)
             ->test(DiligenciarInventario::class, ['inventarioId' => $inventario->id])
             ->assertSet('paso', 2)
             ->call('irAPaso', 3)
             ->set("valores.hab_{$habitacionId}.ventana", 'Malo')
-            ->call('irAPaso', 4)
+            ->call('irAPaso', 4);
+
+        $this->decidirDespues($componente)
             ->call('guardarInventario')
             ->assertHasNoErrors()
             ->assertRedirect(route('inventarios.index'));
@@ -332,6 +339,16 @@ class DiligenciarInventarioTest extends TestCase
 
         foreach ($datos as $campo => $valor) {
             $componente->set("inventario.{$campo}", $valor);
+        }
+
+        return $componente;
+    }
+
+    /** Deja todas las incidencias sugeridas en "decidir después". */
+    private function decidirDespues(Testable $componente): Testable
+    {
+        foreach (array_keys($componente->get('incidencias')) as $uuid) {
+            $componente->set("incidencias.{$uuid}.decision", 'later');
         }
 
         return $componente;

@@ -62,11 +62,23 @@
 
             <div class="ui-stepper-divider {{ $paso >= 4 ? 'is-filled' : '' }}"></div>
 
-            <button type="button" wire:click="irAPaso(4)" class="ui-step-btn {{ $paso == 4 ? 'is-active' : '' }}" @if($paso < 2) disabled @endif>
-                <div class="ui-step-indicator"><span>{{ $inventarioId ? 3 : 4 }}</span></div>
+            <button type="button" wire:click="irAPaso(4)" class="ui-step-btn {{ $paso == 4 ? 'is-active' : '' }} {{ $paso > 4 ? 'is-done' : '' }}" @if($paso < 2) disabled @endif>
+                <div class="ui-step-indicator">
+                    @if($paso > 4) <i class="fas fa-check"></i> @else <span>{{ $inventarioId ? 3 : 4 }}</span> @endif
+                </div>
                 <div class="ui-step-meta">
                     <span class="ui-step-title">Residentes</span>
                     <span class="ui-step-subtitle">Personas y vehículos</span>
+                </div>
+            </button>
+
+            <div class="ui-stepper-divider {{ $paso >= 5 ? 'is-filled' : '' }}"></div>
+
+            <button type="button" wire:click="irAPaso(5)" class="ui-step-btn {{ $paso == 5 ? 'is-active' : '' }}" @if($paso < 2) disabled @endif>
+                <div class="ui-step-indicator"><span>{{ $inventarioId ? 4 : 5 }}</span></div>
+                <div class="ui-step-meta">
+                    <span class="ui-step-title">Incidencias{{ count($incidencias) ? ' (' . count($incidencias) . ')' : '' }}</span>
+                    <span class="ui-step-subtitle">Daños y PQRS</span>
                 </div>
             </button>
         </div>
@@ -89,7 +101,7 @@
                     @foreach($borradores as $borrador)
                         <article class="ui-template-card" wire:key="borrador-{{ $borrador->id }}">
                             <div class="ui-card-topbar">
-                                <span class="ui-prop-type"><i class="fas fa-history"></i> Paso {{ $borrador->paso }} de 4</span>
+                                <span class="ui-prop-type"><i class="fas fa-history"></i> Paso {{ $borrador->paso }} de 5</span>
                             </div>
                             <h3 class="ui-card-title">{{ $borrador->resumen }}</h3>
                             <p class="ui-condominio-tag">
@@ -167,6 +179,9 @@
 
     @elseif($paso == 4)
         @include('inventarios.nuevo.partials.paso-4-residentes')
+
+    @elseif($paso == 5)
+        @include('inventarios.nuevo.partials.paso-5-incidencias')
     @endif
 </div>
 

@@ -6,6 +6,9 @@
     ];
     $observacionesPorSeccion = collect($observaciones)->map(fn ($obs, $i) => $obs + ['indice' => $i])->groupBy(fn ($obs) => $obs['seccion'] ?? 'general');
     $camposTexto = \App\Services\Inventarios\InventarioFormulario::CAMPOS_TEXTO;
+    // Incidencias por ítem y las de la sección en general (sin ítem).
+    $incidenciaPorItem = collect($incidencias)->filter(fn ($i) => $i['item_key'])->keyBy(fn ($i) => $i['section_key'] . '|' . $i['item_key']);
+    $incidenciasDeSeccion = collect($incidencias)->filter(fn ($i) => ! $i['item_key'])->groupBy('section_key');
 @endphp
 
 <section class="ui-content-view">
@@ -88,6 +91,9 @@
                             <i class="fas fa-camera"></i>
                             <span>{{ $obsSeccion->isNotEmpty() ? $obsSeccion->count() . ' evidencias' : '+ Novedad' }}</span>
                         </button>
+                        <button type="button" class="ui-btn-section-obs" wire:click="reportarDano('{{ $key }}')" title="Reportar un daño de esta área en general">
+                            <i class="fas fa-tools"></i> <span>Reportar daño</span>
+                        </button>
                         <span class="ui-counter-tag">{{ count($seccion['campos']) }} elementos</span>
                     </div>
                 </header>
@@ -123,9 +129,43 @@
                             @error($ruta)
                                 <span class="ui-error-text small">{{ $message }}</span>
                             @enderror
+
+                            @unless($esTexto)
+                                @php $inc = $incidenciaPorItem[$key . '|' . $campo] ?? null; @endphp
+                                @if($inc)
+                                    @if($inc['status'] === 'converted')
+                                        <span class="badge badge-success mt-1"><i class="fas fa-ticket-alt mr-1"></i>{{ $inc['ticket_number'] ?? 'PQRS creado' }}</span>
+                                    @else
+                                        <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-left {{ $inc['origin'] === 'suggested' ? 'text-danger' : 'text-warning' }}"
+                                                wire:click="editarIncidencia('{{ $inc['uuid'] }}')">
+                                            <i class="fas fa-exclamation-circle mr-1"></i>{{ $inc['origin'] === 'suggested' ? 'Incidencia sugerida' : 'Daño reportado' }}
+                                            · {{ filled($inc['description']) ? 'editar' : 'completar' }}
+                                        </button>
+                                        @if($inc['item_condition'] !== 'Malo' && $inc['origin'] === 'suggested')
+                                            <small class="d-block text-muted">El ítem ya no está en "Malo": descártala en el resumen si no aplica.</small>
+                                        @endif
+                                    @endif
+                                @else
+                                    <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-muted text-left" wire:click="reportarDano('{{ $key }}', '{{ $campo }}')">
+                                        <i class="fas fa-plus-circle mr-1"></i>Reportar daño
+                                    </button>
+                                @endif
+                            @endunless
                         </div>
                     @endforeach
                 </div>
+
+                @if(isset($incidenciasDeSeccion[$key]))
+                    <div class="ui-section-obs-tray">
+                        <div class="ui-tray-title"><i class="fas fa-tools"></i> Daños reportados del área:</div>
+                        @foreach($incidenciasDeSeccion[$key] as $inc)
+                            <button type="button" class="btn btn-link btn-sm p-0 d-block text-left" wire:click="editarIncidencia('{{ $inc['uuid'] }}')" @disabled($inc['status'] === 'converted')>
+                                <i class="fas fa-exclamation-circle mr-1"></i>{{ str($inc['description'] ?: 'Sin descripción')->limit(80) }}
+                                @if($inc['status'] === 'converted') · {{ $inc['ticket_number'] }} @endif
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
 
                 @if($obsSeccion->isNotEmpty())
                     <div class="ui-section-obs-tray">
@@ -159,6 +199,8 @@
             Hay {{ $errors->count() }} {{ $errors->count() === 1 ? 'campo' : 'campos' }} por revisar. Están marcados en rojo.
         </div>
     @endif
+
+    @include('inventarios.nuevo.partials.incidencia-modal')
 
     <!-- Modal de observación -->
     @if($observacionesModal)

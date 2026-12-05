@@ -4,7 +4,7 @@
             <h2>Ficha del Inmueble y Contrato</h2>
             <p>Completa la información formal, características físicas, llaves y lecturas de medidores.</p>
         </div>
-        <span class="ui-counter-badge">Paso 2 de 4</span>
+        <span class="ui-counter-badge">Paso 2 de 5</span>
     </header>
 
     {{-- Tipo de inventario: define, entre otras cosas, quién paga por defecto los daños encontrados. --}}

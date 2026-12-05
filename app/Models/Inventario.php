@@ -131,6 +131,12 @@ class Inventario extends Model
         return $this->belongsTo(Tenant::class);
     }
 
+    /** Incidencias encontradas al diligenciarlo (sprint 7). */
+    public function incidents()
+    {
+        return $this->hasMany(InventoryIncident::class)->orderBy('id');
+    }
+
     /** "Torre 3 · Apto 401". */
     public function getUnitLabelAttribute(): string
     {
